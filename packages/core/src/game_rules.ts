@@ -154,8 +154,10 @@ export function buildActionFromCard(
 export interface VictoryConfig {
   /** Maximum turns before final scoring settlement (default: 8). */
   maxTurns?: number;
-  /** Composite absolute score lead (|A - B|) triggering instant Hegemony Victory (default: 15.0). */
-  hegemonySpread?: number;
+  /** Points a side must add to its relative position through play for Hegemony Victory (default: 1.75). */
+  hegemonyGain?: number;
+  /** First turn on which Hegemony Victory can be declared (default: 3). */
+  hegemonyMinTurn?: number;
   /** If either superpower's composite or D6 resilience falls below this threshold, triggers Systemic Collapse (default: 52.0). */
   collapseThreshold?: number;
   /** Fraction of non-core proxies strongly aligned (>=35 or <=-35) triggering Coalition Lock Victory (default: 0.78). */
@@ -180,6 +182,8 @@ export interface GameOutcome {
     turn: number;
     maxTurns: number;
     spread: number;
+    /** Change in A - B caused by play: positive favors A, negative favors B. */
+    gain: number;
     alignedRatioA: number;
     alignedRatioB: number;
     minDimA: number;
@@ -189,19 +193,27 @@ export interface GameOutcome {
 
 /**
  * Evaluate win/loss/stalemate conditions for a Playable Grand-Strategy session.
+ *
+ * `baselineSpread` is what A - B would be on the same date had nobody acted. Scenarios can
+ * open with a wide gap, and that gap moves by itself as old events fade, so hegemony counts
+ * only what play added. Without a baseline, hegemony is not evaluated.
+ * `SimulationSession.evaluateOutcome` supplies it.
  */
 export function evaluateGameOutcome(
   scenario: ScenarioDefinition,
   snapshot: PowerSnapshot,
   turn: number,
-  config: VictoryConfig = {}
+  config: VictoryConfig = {},
+  baselineSpread?: number
 ): GameOutcome {
   const maxTurns = config.maxTurns ?? 8;
-  const hegemonySpread = config.hegemonySpread ?? 15.0;
+  const hegemonyGain = config.hegemonyGain ?? 1.75;
+  const hegemonyMinTurn = config.hegemonyMinTurn ?? 3;
   const collapseThreshold = config.collapseThreshold ?? 52.0;
   const coalitionRatio = config.coalitionRatio ?? 0.78;
 
   const spread = snapshot.totalAbsA - snapshot.totalAbsB;
+  const gain = baselineSpread === undefined ? 0 : spread - baselineSpread;
   const nonCore = Object.values(snapshot.proxies).filter((p) => !p.core);
   const alignedA = nonCore.filter((p) => p.composite >= 35).length;
   const alignedB = nonCore.filter((p) => p.composite <= -35).length;
@@ -215,6 +227,7 @@ export function evaluateGameOutcome(
     turn,
     maxTurns,
     spread,
+    gain,
     alignedRatioA,
     alignedRatioB,
     minDimA,
@@ -249,16 +262,16 @@ export function evaluateGameOutcome(
       };
     }
 
-    // 2. Decisive Hegemony Spread Victory
-    if (Math.abs(spread) >= hegemonySpread) {
-      const winner: "A" | "B" = spread > 0 ? "A" : "B";
+    // 2. Decisive Hegemony Victory: the gap moved far enough through play
+    if (baselineSpread !== undefined && turn >= hegemonyMinTurn && Math.abs(gain) >= hegemonyGain) {
+      const winner: "A" | "B" = gain > 0 ? "A" : "B";
       const winName = winner === "A" ? scenario.sideA.name : scenario.sideB.name;
       return {
         isOver: true,
         winner,
         endingId: "hegemony",
         title: `${winName} 達成壓倒性霸權結局`,
-        summary: `在第 ${turn} 回合建立 ${spread >= 0 ? "+" : ""}${spread.toFixed(1)} 分的結構領先，跨過 ${hegemonySpread} 分霸權門檻。`,
+        summary: `到第 ${turn} 回合，靠對局行動把差距往己方推進 ${Math.abs(gain).toFixed(2)} 分，跨過 ${hegemonyGain} 分霸權門檻。`,
         metrics,
       };
     }

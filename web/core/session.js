@@ -27,6 +27,9 @@ function deepClone   (obj   )    {
   return JSON.parse(JSON.stringify(obj))     ;
 }
 
+/** Ids given to events added during play; used for saves made before the opening was recorded. */
+const PLAYED_EVENT_ID = /^(T\d+_[AB]_\d+|TRG_.+_T\d+)$/;
+
 function addDaysIso(isoDate        , days        )         {
   const dt = new Date(isoDate);
   if (Number.isNaN(dt.getTime())) {
@@ -88,6 +91,8 @@ export class SimulationSession {
                    daysPerTurn        ;
                    evalOptions                   ;
           firedTriggerIds             ;
+  /** Events present before the first turn. Play only appends after them. */
+          openingEventCount        ;
           history                           = [];
 
   constructor(scenario                    , options                 = {}) {
@@ -98,6 +103,7 @@ export class SimulationSession {
     this.daysPerTurn = options.daysPerTurn ?? 30;
     this.evalOptions = options.evalOptions ?? {};
     this.firedTriggerIds = new Set        ();
+    this.openingEventCount = this.scenario.events.length;
   }
 
   /** Advance internal deterministic PRNG and return a float in [0, 1). */
@@ -280,13 +286,31 @@ export class SimulationSession {
       rngState: this.rngState,
       daysPerTurn: this.daysPerTurn,
       firedTriggerIds: [...this.firedTriggerIds],
+      openingEventCount: this.openingEventCount,
       scenario: deepClone(this.scenario),
     };
   }
 
   /** Evaluate current win/loss/ending state against configurable VictoryConfig thresholds. */
   evaluateOutcome(config                )              {
-    return evaluateGameOutcome(this.scenario, this.getSnapshot(), this.turn, config);
+    return evaluateGameOutcome(
+      this.scenario,
+      this.getSnapshot(),
+      this.turn,
+      config,
+      this.baselineSpread()
+    );
+  }
+
+  /** A - B on the current date had no turn been played. */
+          baselineSpread()         {
+    const { events } = this.scenario;
+    const opening = { ...this.scenario, events: events.slice(0, this.openingEventCount) };
+    const snap = evaluateScenarioAt(opening, this.openingEventCount - 1, {
+      ...this.evalOptions,
+      asOf: events[events.length - 1].date,
+    });
+    return snap.totalAbsA - snap.totalAbsB;
   }
 
   /** Restore a previously saved session state. */
@@ -302,6 +326,9 @@ export class SimulationSession {
     session.turn = saved.turn;
     session.rngState = saved.rngState;
     session.firedTriggerIds = new Set(saved.firedTriggerIds);
+    session.openingEventCount =
+      saved.openingEventCount ??
+      saved.scenario.events.filter((e) => !PLAYED_EVENT_ID.test(e.id)).length;
     return session;
   }
 }
