@@ -111,6 +111,17 @@ if (process.argv.includes("--markdown")) {
       `| \`${p.id}\` | ${p.date} | ${p.level} | \`${p.regime}\` | ${p.cred.toFixed(2)} | ${p.deltaAbsA >= 0 ? "+" : ""}${p.deltaAbsA.toFixed(2)} | ${p.deltaAbsB >= 0 ? "+" : ""}${p.deltaAbsB.toFixed(2)} | ${p.deltaSpread >= 0 ? "+" : ""}${p.deltaSpread.toFixed(2)} | ${p.contagionCount} | ${flag} |`
     );
   }
+  const watchlist = payload.watchlist ?? [];
+  if (watchlist.length > 0) {
+    console.log("");
+    console.log("### Watchlist: not in force yet, so not scored");
+    console.log("");
+    for (const w of watchlist) {
+      // Headlines come from outside: a code span keeps links and mentions inert.
+      const title = w.title.replace(/[`\r\n]/g, " ");
+      console.log(`- ${w.date}: \`${title}\` (${w.articleUrls.length} article(s))`);
+    }
+  }
   process.exit(0);
 }
 

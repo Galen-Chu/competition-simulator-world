@@ -3363,9 +3363,16 @@ function renderNewsInbox() {
   }
 
   const l1Count = (p.l1Digest || []).length;
-  digestEl.textContent = l1Count > 0
+  const watchlist = p.watchlist || [];
+  const l1Note = l1Count > 0
     ? `已自動過濾 ${l1Count} 筆單一來源／L1 口頭表態至每日摘要（未寫入主時間軸以避免雜訊膨脹）。`
-    : "所有候選叢集皆已通過跨來源與層級檢核。";
+    : watchlist.length > 0 ? "" : "所有候選叢集皆已通過跨來源與層級檢核。";
+  setMarkup(digestEl, markup`
+    ${watchlist.length > 0 ? markup`
+      <div class="font-medium text-[var(--foreground)]">觀察名單：尚未生效的法案或措施，不計分</div>
+      <ul class="list-disc pl-4">${watchlist.map((w) => markup`<li>${w.date} · ${w.title}（${(w.sources || []).join("、")}）</li>`)}</ul>` : ""}
+    ${l1Note}
+  `);
 }
 
 function injectCandidateNews(idx) {

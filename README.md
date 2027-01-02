@@ -20,7 +20,8 @@
 - **單一資料來源與統一核心（v1.1 P0）**：
   - `scripts/build_web.mjs` 使用 Node 22 原生型別剝離將 `packages/core/src/*.ts` 轉譯為瀏覽器 ESM（`web/core/*.js`，共 25 個匯出 API），並同步 `scenarios/*.json`、`manifest.json` 與 `web/news/latest_candidates.json`。
 - **每日即時新聞擷取與雙模式評分（v2.1）**：
-  - [`scripts/ingest_news.py`](scripts/ingest_news.py)：抓取免金鑰 GDELT 2.0 與跨立場 RSS，執行 36h 事件叢集去重、既有劇本重複過濾與跨來源可信度計算。
+  - [`scripts/ingest_news.py`](scripts/ingest_news.py)：抓取免金鑰 GDELT 2.0 與跨立場 RSS，執行 36h 事件叢集去重、既有劇本重複過濾與跨來源可信度計算。同主題、同類措施的報導視為同一事件；同一篇通訊社稿的轉載只算一個來源；媒體立場依所在國判定，無法判定者標為 `unknown`，不增加可信度。
+  - **尚未生效的法案與措施**（審議中、待簽署、威脅或考慮中）列入候選檔的 `watchlist`，顯示在收件匣與 PR 預覽中但不計分；出現已簽署或生效的報導後才成為候選事件。判定依英文標題的關鍵詞，仍可能誤判，需人工覆核。
   - [`scripts/score_news_events.py`](scripts/score_news_events.py)：**雙模式自動切換** — 於 GitHub Repository Secrets 設定 `GEMINI_API_KEY` 即啟用 Gemini API 結構化 JSON 三視角評分；未設定金鑰時自動使用零依賴規則引擎降級（並自動過濾 `L1` 口水雜訊、強制 `gamma=1` 與 Fix 3 單一管道防呆）。
   - [`.github/workflows/ingest-news.yml`](.github/workflows/ingest-news.yml) ＋ [`scripts/preview_news_impact.mjs`](scripts/preview_news_impact.mjs)：每日 10:00（台灣時間）自動掃描，僅在出現 `L2+` 新事件時開立附「美中六維分數變化預覽表」的審查 PR，並同步至網頁端 **「即時情報收件匣」** 供一鍵試算注入。
 - **真實資料管線、季度排程與閉環回測（v1.2–v1.4 方向 A）**：
@@ -79,6 +80,7 @@ CompetitionSimulatorGeopoliticworld/
 │   ├── ingest_news.py          # 即時新聞抓取 (GDELT 2.0 + 跨立場 RSS) 與叢集去重 CLI
 │   ├── score_news_events.py    # 雙模式評分引擎 (Gemini REST API / 零金鑰規則降級 + Fix 1-4 防呆)
 │   ├── news_direction.py       # 由標題判定行動方與行動類型；無法判定時方向設 0 並標示人工判定
+│   ├── test_ingest_news.py     # 新聞分群、媒體立場與觀察名單測試 (npm run test:data)
 │   ├── test_news_direction.py  # 新聞方向判定與規則評分測試 (npm run test:data)
 │   ├── promote_news.py         # 將審核後的新聞寫入正式劇本（檢查格式、重複、方向與資料來源）
 │   ├── test_promote_news.py    # 新聞寫入劇本測試 (npm run test:data)

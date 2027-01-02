@@ -35,6 +35,8 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
+from news_direction import headline_action
+
 USER_AGENT = "CompetitionSimulatorGeopoliticworld/2.1 (+https://github.com/Galen-Chu/CompetitionSimulatorGeopoliticworld)"
 
 # Curated multi-perspective keyless RSS feeds
@@ -53,6 +55,43 @@ GDELT_QUERY = (
     'OR Philippines OR drone OR nuclear OR "rare earth") sourcelang:english'
 )
 
+# Outlet viewpoint by country. Agreement across viewpoints raises credibility, so an outlet
+# that cannot be placed is "unknown" and never counts as another viewpoint.
+WESTERN_COUNTRIES = {
+    "united states", "canada", "united kingdom", "ireland", "australia", "new zealand", "germany", "france",
+    "italy", "spain", "portugal", "netherlands", "belgium", "luxembourg", "switzerland", "austria", "denmark",
+    "sweden", "norway", "finland", "iceland", "poland", "czech republic", "greece", "estonia", "latvia", "lithuania",
+}
+ASIA_PACIFIC_COUNTRIES = {
+    "china", "hong kong", "macau", "taiwan", "japan", "south korea", "singapore", "malaysia", "indonesia",
+    "philippines", "thailand", "vietnam", "cambodia", "laos", "myanmar", "brunei", "india", "pakistan",
+    "bangladesh", "sri lanka", "nepal",
+}
+COUNTRY_TLDS = {
+    "us": "united states", "ca": "canada", "uk": "united kingdom", "ie": "ireland", "au": "australia",
+    "nz": "new zealand", "de": "germany", "fr": "france", "it": "italy", "es": "spain", "pt": "portugal",
+    "nl": "netherlands", "be": "belgium", "ch": "switzerland", "at": "austria", "dk": "denmark", "se": "sweden",
+    "no": "norway", "fi": "finland", "pl": "poland", "gr": "greece", "cn": "china", "hk": "hong kong",
+    "tw": "taiwan", "jp": "japan", "kr": "south korea", "sg": "singapore", "my": "malaysia", "id": "indonesia",
+    "ph": "philippines", "th": "thailand", "vn": "vietnam", "in": "india", "pk": "pakistan", "bd": "bangladesh",
+    "lk": "sri lanka", "np": "nepal", "ru": "russia", "ir": "iran", "tr": "turkey", "za": "south africa",
+    "ng": "nigeria", "ke": "kenya", "br": "brazil", "mx": "mexico", "ar": "argentina", "ae": "united arab emirates",
+    "sa": "saudi arabia", "qa": "qatar", "il": "israel", "eg": "egypt",
+}
+# Generic domains whose country the address does not show.
+DOMAIN_COUNTRIES = {
+    "aol.com": "united states", "yahoo.com": "united states", "reuters.com": "united kingdom",
+    "apnews.com": "united states", "bloomberg.com": "united states", "cnbc.com": "united states",
+    "cnn.com": "united states", "nytimes.com": "united states", "washingtonpost.com": "united states",
+    "wsj.com": "united states", "foxnews.com": "united states", "politico.com": "united states",
+    "bbc.com": "united kingdom", "ft.com": "united kingdom", "theguardian.com": "united kingdom",
+    "scmp.com": "hong kong", "chinadaily.com": "china", "globaltimes.cn": "china", "xinhuanet.com": "china",
+    "cgtn.com": "china", "nikkei.com": "japan", "japantimes.co.jp": "japan", "straitstimes.com": "singapore",
+    "channelnewsasia.com": "singapore", "taipeitimes.com": "taiwan", "indiatimes.com": "india",
+    "thehindu.com": "india", "hindustantimes.com": "india", "ndtv.com": "india", "indianexpress.com": "india",
+    "dawn.com": "pakistan", "rt.com": "russia", "aljazeera.com": "qatar",
+}
+
 STOPWORDS = {
     "the", "and", "for", "with", "that", "from", "into", "over", "after", "amid",
     "says", "said", "will", "have", "has", "are", "was", "were", "new", "more",
@@ -69,6 +108,40 @@ HIGH_SIGNAL_ENTITIES = {
     "taiwan", "philippines", "edca", "malacca", "panama", "arctic", "asean",
     "tiktok", "bytedance", "ai", "compute", "nato", "aukus", "quad", "brics",
 }
+
+# Different words for one thing count once, so "chip" and "chips" are not two shared topics.
+CANONICAL_ENTITIES = {
+    "chips": "chip", "semiconductor": "chip", "semiconductors": "chip", "tariffs": "tariff", "sanctions": "sanction",
+    "drones": "drone", "satellites": "satellite", "earths": "rare earth", "rare": "rare earth", "earth": "rare earth",
+    "export": "export control", "control": "export control", "controls": "export control",
+}
+
+# Two headlines on the same topic and the same kind of measure are one story, whatever the wording.
+STORY_TOPICS = {
+    "chip": r"chips?|semiconductors?|nvidia|huawei|tsmc|asml|euv",
+    "space": r"nasa|space|satellites?|starlink|spacex",
+    "drone": r"drones?",
+    "car": r"cars?|vehicles?|evs?|automakers?",
+    "minerals": r"rare earths?|lithium|critical minerals|gallium|germanium",
+    "biotech": r"biotech|biosecure|pharma\w*",
+    "tiktok": r"tiktok|bytedance",
+    "ships": r"ships?|shipbuilding|port fees",
+    "nuclear": r"nuclear",
+}
+STORY_MEASURES = {
+    "tariff": r"tariffs?|duties|levies",
+    "restriction": r"bills?|laws?|legislation|curbs?|bans?|banned|export controls?|export restrictions?|restrictions?|sanctions?|blacklists?",
+}
+
+
+def _matching(patterns: dict[str, str], text: str) -> set[str]:
+    return {name for name, pattern in patterns.items() if re.search(rf"\b(?:{pattern})\b", text, re.IGNORECASE)}
+
+
+def story_keys(title: str) -> set[tuple[str, str]]:
+    """(topic, kind of measure) pairs in a headline; empty when it is not about a measure."""
+    return {(t, m) for t in _matching(STORY_TOPICS, title) for m in _matching(STORY_MEASURES, title)}
+
 
 # Deterministic offline fixture demonstrating:
 # - Cluster 1: 3-source cross-perspective L3 tech/supply-chain event (high cred)
@@ -138,7 +211,7 @@ def tokenize(text: str) -> set[str]:
 
 
 def extract_entities(text: str) -> set[str]:
-    return tokenize(text) & HIGH_SIGNAL_ENTITIES
+    return {CANONICAL_ENTITIES.get(w, w) for w in tokenize(text) & HIGH_SIGNAL_ENTITIES}
 
 
 CHINA_SIDE_RE = re.compile(r"\b(?:china|chinese|beijing|pla|taiwan|taiwanese)\b|中共|中國", re.IGNORECASE)
@@ -150,6 +223,25 @@ def is_relevant_article(article: dict[str, Any]) -> bool:
     text = f"{article.get('title', '')} {article.get('summary', '')}"
     has_us = bool(US_SIDE_RE.search(text) or US_ACRONYM_RE.search(text))
     return has_us and bool(CHINA_SIDE_RE.search(text)) and bool(extract_entities(text))
+
+
+def outlet_stance(domain: str, country: str = "") -> str:
+    """Viewpoint of an outlet from its country, its known domain, or its country-code address."""
+    host = domain.lower().removeprefix("www.")
+    place = country.strip().lower()
+    if not place:
+        known = (c for d, c in DOMAIN_COUNTRIES.items() if host == d or host.endswith("." + d))
+        place = next(known, "") or COUNTRY_TLDS.get(host.rsplit(".", 1)[-1], "")
+    if not place:
+        return "unknown"
+    if place in WESTERN_COUNTRIES:
+        return "western"
+    return "asia_pacific" if place in ASIA_PACIFIC_COUNTRIES else "other_region"
+
+
+def clean_title(title: str) -> str:
+    """GDELT puts spaces before punctuation; remove them so that reprints match."""
+    return re.sub(r"\s+([,;:.?!])", r"\1", re.sub(r"\s+", " ", title)).strip()
 
 
 def parse_gdelt_payload(body: str) -> dict[str, Any]:
@@ -194,7 +286,7 @@ def fetch_gdelt_articles(lookback_hours: int = 36, max_records: int = 40) -> lis
     payload = parse_gdelt_payload(fetch_gdelt_body(req))
     out: list[dict[str, Any]] = []
     for art in payload.get("articles", []) or []:
-        title = str(art.get("title", "")).strip()
+        title = clean_title(str(art.get("title", "")))
         if not title:
             continue
         seendate = str(art.get("seendate", ""))
@@ -202,7 +294,7 @@ def fetch_gdelt_articles(lookback_hours: int = 36, max_records: int = 40) -> lis
         if re.match(r"^\d{8}T\d{6}Z$", seendate):
             pub_iso = f"{seendate[0:4]}-{seendate[4:6]}-{seendate[6:8]}T{seendate[9:11]}:{seendate[11:13]}:{seendate[13:15]}Z"
         domain = str(art.get("domain", "GDELT"))
-        stance = "asia_pacific" if any(k in domain for k in ("scmp", "nikkei", "focustaiwan", "straitstimes", "chinadaily", "globaltimes", "xinhua")) else "western"
+        stance = outlet_stance(domain, str(art.get("sourcecountry") or ""))
         out.append(
             {
                 "title": title,
@@ -258,12 +350,17 @@ def cluster_articles(articles: list[dict[str, Any]]) -> list[dict[str, Any]]:
     for art in articles:
         toks = tokenize(art["title"])
         ents = extract_entities(f"{art['title']} {art.get('summary', '')}")
+        keys = story_keys(art["title"])
+        action = headline_action(art["title"])
         matched = None
         for cl in clusters:
+            # A US measure and a Chinese one on the same topic are different events.
+            if action and any(other[0] != action[0] for other in cl["_actions"]):
+                continue
             union = toks | cl["_tokens"]
             jaccard = len(toks & cl["_tokens"]) / max(1, len(union))
             shared_ents = len(ents & cl["_entities"])
-            if jaccard >= 0.24 or shared_ents >= 2:
+            if jaccard >= 0.24 or shared_ents >= 2 or keys & cl["_keys"]:
                 matched = cl
                 break
         if matched is None:
@@ -271,6 +368,8 @@ def cluster_articles(articles: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 {
                     "_tokens": set(toks),
                     "_entities": set(ents),
+                    "_keys": set(keys),
+                    "_actions": {action} if action else set(),
                     "articles": [art],
                 }
             )
@@ -278,22 +377,27 @@ def cluster_articles(articles: list[dict[str, Any]]) -> list[dict[str, Any]]:
             matched["articles"].append(art)
             matched["_tokens"] |= toks
             matched["_entities"] |= ents
+            matched["_keys"] |= keys
+            matched["_actions"] |= {action} if action else set()
 
     formatted: list[dict[str, Any]] = []
     for cl in clusters:
         arts = cl["articles"]
         sources = sorted({a["source"] for a in arts})
         stances = sorted({a["stance"] for a in arts})
+        # Outlets reprinting one agency story under the same headline are one report.
+        reports = min(len(sources), len({clean_title(a["title"]).lower() for a in arts}))
+        viewpoints = len(set(stances) - {"unknown"})
         latest_date = max(a["publishedAt"][:10] for a in arts)
         lead_title = arts[0]["title"]
         cid = "CL_" + hashlib.sha1(f"{latest_date}:{lead_title.lower()}".encode("utf-8")).hexdigest()[:8].upper()
 
         # Cross-perspective anti-bias credibility heuristic
-        if len(sources) >= 3 and len(stances) >= 2:
+        if reports >= 3 and viewpoints >= 2:
             cred = 0.90
-        elif len(sources) >= 2 and len(stances) >= 2:
+        elif reports >= 2 and viewpoints >= 2:
             cred = 0.80
-        elif len(sources) >= 2:
+        elif reports >= 2:
             cred = 0.72
         else:
             cred = 0.55
@@ -305,7 +409,7 @@ def cluster_articles(articles: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 "date": latest_date,
                 "leadTitle": lead_title,
                 "entities": sorted(cl["_entities"]),
-                "sourceCount": len(sources),
+                "sourceCount": reports,
                 "sources": sources,
                 "stanceCoverage": stances,
                 "estimatedCredibility": cred,
