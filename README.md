@@ -57,7 +57,7 @@ CompetitionSimulatorGeopoliticworld/
 │   │   ├── multipolar.ts       # 第三勢力板塊自主度與 2026-2030 多分支情境樹引擎
 │   │   └── index.ts            # Barrel export
 │   └── test/
-│       ├── engine.test.ts      # Node 22 原生測試套件 (28 項完整測試)
+│       ├── engine.test.ts      # Node 22 原生測試套件 (29 項完整測試)
 │       └── safe_html.test.mjs  # 網頁外部文字跳脫與 HTML 產生方式檢查
 ├── schemas/
 │   └── scenario.schema.json    # JSON Schema (Draft 2020-12) 劇本驗證規範

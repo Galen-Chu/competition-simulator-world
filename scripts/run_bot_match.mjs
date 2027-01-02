@@ -40,7 +40,7 @@ console.log(
   `Side A (${scenario.sideA.short}): ${summary.policyA}  vs  Side B (${scenario.sideB.short}): ${summary.policyB} | Turns=${turns} | Seed=${seed}`
 );
 console.log(
-  `Spread (A - B): ${summary.initialSpread >= 0 ? "+" : ""}${summary.initialSpread.toFixed(2)} -> ${summary.finalSpread >= 0 ? "+" : ""}${summary.finalSpread.toFixed(2)} | Winner: ${summary.winner}`
+  `Spread (A - B): ${summary.initialSpread >= 0 ? "+" : ""}${summary.initialSpread.toFixed(2)} -> ${summary.finalSpread >= 0 ? "+" : ""}${summary.finalSpread.toFixed(2)} | From play: ${summary.gain >= 0 ? "+" : ""}${summary.gain.toFixed(2)} | Winner: ${summary.winner}`
 );
 console.log(
   `Fired Triggers: ${summary.firedTriggers.length > 0 ? summary.firedTriggers.join(", ") : "(none)"}`

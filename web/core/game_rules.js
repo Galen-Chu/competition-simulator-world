@@ -159,6 +159,8 @@ export function buildActionFromCard(
                         
                                                                            
                            
+                                                                                  
+                         
                                                                                                                                   
                              
                                                                                                                          
@@ -196,25 +198,26 @@ export function buildActionFromCard(
  * Evaluate win/loss/stalemate conditions for a Playable Grand-Strategy session.
  *
  * `baselineSpread` is what A - B would be on the same date had nobody acted. Scenarios can
- * open with a wide gap, and that gap moves by itself as old events fade, so hegemony counts
- * only what play added. Without a baseline, hegemony is not evaluated.
+ * open with a wide gap, and that gap moves by itself as old events fade, so hegemony and the
+ * turn-limit settlement count only what play added.
  * `SimulationSession.evaluateOutcome` supplies it.
  */
 export function evaluateGameOutcome(
   scenario                    ,
   snapshot               ,
   turn        ,
-  config                = {},
-  baselineSpread         
+  baselineSpread        ,
+  config                = {}
 )              {
   const maxTurns = config.maxTurns ?? 8;
   const hegemonyGain = config.hegemonyGain ?? 1.75;
   const hegemonyMinTurn = config.hegemonyMinTurn ?? 3;
+  const stalemateGain = config.stalemateGain ?? 0.5;
   const collapseThreshold = config.collapseThreshold ?? 52.0;
   const coalitionRatio = config.coalitionRatio ?? 0.78;
 
   const spread = snapshot.totalAbsA - snapshot.totalAbsB;
-  const gain = baselineSpread === undefined ? 0 : spread - baselineSpread;
+  const gain = spread - baselineSpread;
   const nonCore = Object.values(snapshot.proxies).filter((p) => !p.core);
   const alignedA = nonCore.filter((p) => p.composite >= 35).length;
   const alignedB = nonCore.filter((p) => p.composite <= -35).length;
@@ -264,7 +267,7 @@ export function evaluateGameOutcome(
     }
 
     // 2. Decisive Hegemony Victory: the gap moved far enough through play
-    if (baselineSpread !== undefined && turn >= hegemonyMinTurn && Math.abs(gain) >= hegemonyGain) {
+    if (turn >= hegemonyMinTurn && Math.abs(gain) >= hegemonyGain) {
       const winner            = gain > 0 ? "A" : "B";
       const winName = winner === "A" ? scenario.sideA.name : scenario.sideB.name;
       return {
@@ -295,24 +298,24 @@ export function evaluateGameOutcome(
 
   // 4. Turn-limit settlement
   if (turn >= maxTurns) {
-    if (Math.abs(spread) < 1.5) {
+    if (Math.abs(gain) < stalemateGain) {
       return {
         isOver: true,
         winner: "DRAW",
         endingId: "cold_stalemate",
         title: "雙極長期僵持結局（新冷戰均勢）",
-        summary: `歷經 ${maxTurns} 回合博弈後雙方總國力淨差僅 ${spread >= 0 ? "+" : ""}${spread.toFixed(1)} 分，形成高度對沖的長期雙極格局。`,
+        summary: `歷經 ${maxTurns} 回合博弈，雙方行動只讓差距移動 ${Math.abs(gain).toFixed(2)} 分，未達 ${stalemateGain} 分，形成高度對沖的長期雙極格局。`,
         metrics,
       };
     }
-    const winner            = spread > 0 ? "A" : "B";
+    const winner            = gain > 0 ? "A" : "B";
     const winName = winner === "A" ? scenario.sideA.name : scenario.sideB.name;
     return {
       isOver: true,
       winner,
       endingId: "turn_limit_lead",
       title: `${winName} 取得戰略優勢結局`,
-      summary: `在 ${maxTurns} 回合結算時以 ${spread >= 0 ? "+" : ""}${spread.toFixed(1)} 分淨領先作收，掌握下一階段規則制定權。`,
+      summary: `${maxTurns} 回合結算時，靠對局行動把差距往己方推進 ${Math.abs(gain).toFixed(2)} 分，掌握下一階段規則制定權。`,
       metrics,
     };
   }

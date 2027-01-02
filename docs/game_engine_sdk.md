@@ -21,7 +21,7 @@
 - **`systemic_collapse`**: Either superpower's composite score or `D6` resilience drops below `collapseThreshold` (default `52.0`).
 - **`hegemony`**: Play has moved the gap `A - B` toward one side by `hegemonyGain` (default `1.75`), from turn `hegemonyMinTurn` (default `3`). The gap is compared with what it would be on the same date had nobody acted, so a wide opening gap does not count; see `metrics.gain`. This replaces `hegemonySpread`, which is now ignored.
 - **`coalition_lock`**: Either side strongly aligns (`|composite| >= 35`) at least `coalitionRatio` (default `78%`) of non-core proxies.
-- **`turn_limit_lead` / `cold_stalemate`**: At `maxTurns` (default `8`), resolves to lead victory (`|spread| >= 1.5`) or Cold Stalemate draw.
+- **`turn_limit_lead` / `cold_stalemate`**: At `maxTurns` (default `8`), the side that moved the gap its way through play wins, even if it is still behind overall. A gain below `stalemateGain` (default `0.5`) is a draw.
 
 ---
 

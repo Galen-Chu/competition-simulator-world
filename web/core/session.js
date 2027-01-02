@@ -27,8 +27,13 @@ function deepClone   (obj   )    {
   return JSON.parse(JSON.stringify(obj))     ;
 }
 
-/** Ids given to events added during play; used for saves made before the opening was recorded. */
+/** Ids given to events added during play. */
 const PLAYED_EVENT_ID = /^(T\d+_[AB]_\d+|TRG_.+_T\d+)$/;
+
+/** The scenario as it was before any turn was played; events added by other means stay. */
+export function withoutPlayedEvents(scenario                    )                     {
+  return { ...scenario, events: scenario.events.filter((e) => !PLAYED_EVENT_ID.test(e.id)) };
+}
 
 function addDaysIso(isoDate        , days        )         {
   const dt = new Date(isoDate);
@@ -297,8 +302,8 @@ export class SimulationSession {
       this.scenario,
       this.getSnapshot(),
       this.turn,
-      config,
-      this.baselineSpread()
+      this.baselineSpread(),
+      config
     );
   }
 
@@ -327,8 +332,7 @@ export class SimulationSession {
     session.rngState = saved.rngState;
     session.firedTriggerIds = new Set(saved.firedTriggerIds);
     session.openingEventCount =
-      saved.openingEventCount ??
-      saved.scenario.events.filter((e) => !PLAYED_EVENT_ID.test(e.id)).length;
+      saved.openingEventCount ?? withoutPlayedEvents(saved.scenario).events.length;
     return session;
   }
 }

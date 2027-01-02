@@ -163,7 +163,7 @@
           <span class="font-semibold text-sm text-[var(--foreground)]">雙極大戰略對決模式（Playable Turn Mode）</span>
           <span id="gm-turn-badge" class="px-2 py-0.5 rounded font-mono bg-[var(--background)] border border-[var(--border)]">第 0 / 8 回合</span>
           <span id="gm-ap-badge" class="px-2 py-0.5 rounded font-mono font-semibold" style="background:rgba(59,130,246,0.16);color:#3b82f6">行動點 AP：3 / 3</span>
-          <span id="gm-gain-badge" class="px-2 py-0.5 rounded font-mono bg-[var(--background)] border border-[var(--border)]" title="對局行動讓雙方差距往己方移動的分數。第 3 回合起達到 1.75 分即提前獲勝。"></span>
+          <span id="gm-gain-badge" class="px-2 py-0.5 rounded font-mono bg-[var(--background)] border border-[var(--border)]" title="對局行動讓雙方差距往己方移動的分數。第 3 回合起達到 1.75 分即提前獲勝；打滿回合時推進較多的一方獲勝，未達 0.5 分為平手。"></span>
         </div>
         <div class="flex flex-wrap items-center gap-1.5">
           <select id="gm-player-side" onchange="resetPlayableGame()" class="px-2 py-1 rounded bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)]">
@@ -648,6 +648,7 @@ import {
   DIMENSIONS,
   LEVEL_CONFIG,
   SimulationSession,
+  withoutPlayedEvents,
   SwingProxyBot,
   WeakestDimensionBot,
   buildActionFromCard,
@@ -3041,14 +3042,23 @@ const gameMode = {
   queuedCards: [], // Array<{ cardId, targetProxyIso }>
 };
 
-function ensurePlayableSession() {
-  const era = ERA_DATA[state.era];
-  if (!era) return null;
-  if (!gameMode.session || gameMode.scenarioId !== state.era) {
-    gameMode.scenarioId = state.era;
-    gameMode.session = new SimulationSession(era, { seed: 2026, daysPerTurn: 45 });
-    gameMode.queuedCards = [];
+/** Start from the opening position: moves from an earlier game on this scenario are removed. */
+function startPlayableGame(seed) {
+  const played = ERA_DATA[state.era];
+  const era = withoutPlayedEvents(played);
+  gameMode.scenarioId = state.era;
+  gameMode.session = new SimulationSession(era, { seed, daysPerTurn: 45 });
+  gameMode.queuedCards = [];
+  if (era.events.length !== played.events.length) {
+    ERA_DATA[state.era] = era;
+    state.timelineIdx = era.events.length - 1;
+    renderAll();
   }
+}
+
+function ensurePlayableSession() {
+  if (!ERA_DATA[state.era]) return null;
+  if (!gameMode.session || gameMode.scenarioId !== state.era) startPlayableGame(2026);
   return gameMode.session;
 }
 
@@ -3074,9 +3084,7 @@ function syncPlayableProxyDropdown() {
 function resetPlayableGame() {
   const era = ERA_DATA[state.era];
   if (!era) return;
-  gameMode.scenarioId = state.era;
-  gameMode.session = new SimulationSession(era, { seed: Date.now() % 100000, daysPerTurn: 45 });
-  gameMode.queuedCards = [];
+  startPlayableGame(Date.now() % 100000);
   syncPlayableProxyDropdown();
   renderPlayableDeck();
   showToast(`已重設「${era.name}」大戰略對局`);
@@ -3276,7 +3284,7 @@ function renderPlayableDeck() {
 
   const queueEl = document.getElementById("gm-queue-bar");
   if (gameMode.queuedCards.length === 0) {
-    setMarkup(queueEl, markup`<span>本回合待執行指令：尚未選擇（第 3 回合起對局推進 1.75 分獲勝 · 韌性崩潰線 &lt;52.0 · 同盟圍堵線 78%）</span>`);
+    setMarkup(queueEl, markup`<span>本回合待執行指令：尚未選擇（第 3 回合起對局推進 1.75 分獲勝 · 打滿回合看推進，未達 0.5 分平手 · 韌性崩潰線 &lt;52.0 · 同盟圍堵線 78%）</span>`);
   } else {
     setMarkup(queueEl, [markup`<span>本回合已排程：</span>`, ...gameMode.queuedCards.map((q, idx) => {
       const c = ACTION_CARDS.find((x) => x.id === q.cardId);

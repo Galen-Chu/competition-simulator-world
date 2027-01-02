@@ -101,6 +101,8 @@ export interface AutoMatchSummary {
   turnsPlayed: number;
   initialSpread: number;
   finalSpread: number;
+  /** Change in A - B caused by play; decides the winner. */
+  gain: number;
   winner: "A" | "B" | "DRAW";
   firedTriggers: string[];
   turnResults: TurnStepResult[];
@@ -144,7 +146,9 @@ export function runAutoMatch(
 
   const finalSnapshot = session.getSnapshot();
   const finalSpread = finalSnapshot.totalAbsA - finalSnapshot.totalAbsB;
-  const winner = Math.abs(finalSpread) < 0.25 ? "DRAW" : finalSpread > 0 ? "A" : "B";
+  // Same settlement as the playable mode: who gained through play, not who started ahead.
+  const gain = session.evaluateOutcome().metrics.gain;
+  const winner = Math.abs(gain) < 0.25 ? "DRAW" : gain > 0 ? "A" : "B";
 
   return {
     scenarioId: scenario.id,
@@ -153,6 +157,7 @@ export function runAutoMatch(
     turnsPlayed: turns,
     initialSpread,
     finalSpread,
+    gain,
     winner,
     firedTriggers: session.getFiredTriggerIds(),
     turnResults,

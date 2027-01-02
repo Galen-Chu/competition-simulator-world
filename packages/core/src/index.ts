@@ -20,6 +20,7 @@ export type { CalibrationOptions } from "./calibration.ts";
 export { compareScenarios } from "./comparison.ts";
 export {
   SimulationSession,
+  withoutPlayedEvents,
   evaluateTriggerCondition,
   nextRandom,
 } from "./session.ts";

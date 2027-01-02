@@ -24,6 +24,7 @@ import {
   evaluateScenarioBranches,
   injectEvent,
   runAutoMatch,
+  withoutPlayedEvents,
   runBacktestBenchmark,
   estimateTrend,
   historyFromData,
@@ -300,7 +301,7 @@ describe("Bipolar Geopolitics Core Engine (v1.0)", () => {
 
     // High collapseThreshold triggers Systemic Collapse ending on weaker D6/composite side
     const snap = session.getSnapshot();
-    const collapse = evaluateGameOutcome(session.getScenario(), snap, 2, {
+    const collapse = evaluateGameOutcome(session.getScenario(), snap, 2, 0, {
       collapseThreshold: snap.totalAbsB + 0.5,
     });
     assert.equal(collapse.isOver, true);
@@ -308,13 +309,14 @@ describe("Bipolar Geopolitics Core Engine (v1.0)", () => {
     assert.equal(collapse.winner, "A");
 
     // Turn-limit settlement resolves cleanly
-    const turnEnd = evaluateGameOutcome(session.getScenario(), snap, 8, {
+    const turnEnd = evaluateGameOutcome(session.getScenario(), snap, 8, snap.totalAbsA - snap.totalAbsB + 1, {
       maxTurns: 8,
       collapseThreshold: 10,
       coalitionRatio: 1.0,
     });
     assert.equal(turnEnd.isOver, true);
     assert.equal(turnEnd.endingId, "turn_limit_lead");
+    assert.equal(turnEnd.winner, "B", "B gained through play although A is still ahead");
   });
 
   it("v2.0 Direction C: propagates 2nd-order supply-chain contagion without double-counting direct shifts", () => {
@@ -680,5 +682,22 @@ describe("Bipolar Geopolitics Core Engine (v1.0)", () => {
 
     session.undo();
     assert.equal(session.evaluateOutcome().metrics.gain, first);
+  });
+
+  it("Turn limit: the side that gained through play wins, and a new game starts clean", () => {
+    for (const scenario of [usCn, coldWar, usJp, gameMod]) {
+      for (const side of ["A", "B"] as const) {
+        const session = new SimulationSession(scenario, { seed: 1, daysPerTurn: 45 });
+        for (let t = 1; t <= 8; t++) {
+          session.stepTurn([buildActionFromCard("strategic_deterrence", side, session.getScenario(), t)]);
+        }
+        const config = { hegemonyGain: 99, coalitionRatio: 2, stalemateGain: 0.1 };
+        const outcome = session.evaluateOutcome(config);
+        assert.equal(outcome.endingId, "turn_limit_lead");
+        assert.equal(outcome.winner, side, scenario.id);
+        assert.equal(session.evaluateOutcome({ ...config, stalemateGain: 50 }).winner, "DRAW");
+        assert.deepEqual(withoutPlayedEvents(session.getScenario()), scenario);
+      }
+    }
   });
 });
