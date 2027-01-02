@@ -1,162 +1,31 @@
 {
-  "generatedAt": "2026-12-31T13:16:28.700509+00:00",
-  "sourceMode": "offline-fixture",
+  "generatedAt": "2027-01-02T14:32:50.399633+00:00",
+  "sourceMode": "live",
   "scorerEngine": "heuristic",
   "targetScenarioId": "us_cn_2022_2026",
-  "candidateCount": 2,
-  "l1DigestCount": 1,
+  "candidateCount": 3,
+  "l1DigestCount": 0,
   "candidates": [
     {
-      "clusterId": "CL_8460B88C",
-      "scorerMode": "heuristic",
-      "sourceCount": 3,
-      "stanceCoverage": [
-        "asia_pacific",
-        "global_tech",
-        "western"
-      ],
-      "requiresManualReview": true,
-      "reviewWarning": "由零金鑰規則引擎自動產出草稿，建議合併前快速核對三視角敘述",
-      "articleUrls": [
-        "https://example.org/reuters-photonics-controls",
-        "https://example.org/scmp-optical-packaging",
-        "https://example.org/ieee-photonics-compliance"
-      ],
-      "event": {
-        "id": "NEWS_CL_8460B88C",
-        "date": "2026-03-20",
-        "title": "[自動擷取] US tightens silicon photonics and advanced AI packaging export controls on China",
-        "level": "L3",
-        "category": "export_control_sanction",
-        "regime": "lose_lose",
-        "mag": 1.25,
-        "cred": 0.9,
-        "origin": "TWN",
-        "arcs": [
-          "USA",
-          "CHN",
-          "NLD"
-        ],
-        "impacts": [
-          {
-            "dim": "D1",
-            "gamma": 0.6,
-            "dirA": 1,
-            "sigA": 0.7,
-            "dirB": -1,
-            "sigB": 0.9
-          },
-          {
-            "dim": "D2",
-            "gamma": 0.4,
-            "dirA": -1,
-            "sigA": 0.35,
-            "dirB": -1,
-            "sigB": 0.8
-          }
-        ],
-        "proxyShifts": [
-          {
-            "iso": "TWN",
-            "dSec": 4.0,
-            "dEco": 6.0
-          },
-          {
-            "iso": "NLD",
-            "dSec": 4.0,
-            "dEco": 6.0
-          }
-        ],
-        "perspectives": {
-          "a": "美方視角：針對「US tightens silicon photonics and advanced AI packaging export controls on China」強調安全護欄、盟友協作與關鍵技術優勢。",
-          "b": "中方視角：針對「US tightens silicon photonics and advanced AI packaging export controls on China」強調自主替代、供應鏈韌性與對等反制。",
-          "n": "客觀拆解：綜合 3 家媒體（IEEE Spectrum, Reuters, SCMP）交叉比對，判定為 L3／lose_lose（可信度 0.90）。"
-        },
-        "sources": [
-          "IEEE Spectrum",
-          "Reuters",
-          "SCMP"
-        ]
-      }
-    },
-    {
-      "clusterId": "CL_018FA0FB",
-      "scorerMode": "heuristic",
-      "sourceCount": 2,
-      "stanceCoverage": [
-        "asia_pacific",
-        "western"
-      ],
-      "requiresManualReview": true,
-      "reviewWarning": "由零金鑰規則引擎自動產出草稿，建議合併前快速核對三視角敘述",
-      "articleUrls": [
-        "https://example.org/ap-phl-drone-patrols",
-        "https://example.org/cna-scs-drones"
-      ],
-      "event": {
-        "id": "NEWS_CL_018FA0FB",
-        "date": "2026-03-21",
-        "title": "[自動擷取] Philippines and US expand joint maritime drone surveillance patrols in South China Sea",
-        "level": "L2",
-        "category": "military_proxy",
-        "regime": "zero_sum",
-        "mag": 1.1,
-        "cred": 0.8,
-        "origin": "TWN",
-        "arcs": [
-          "USA",
-          "CHN",
-          "PHL"
-        ],
-        "impacts": [
-          {
-            "dim": "D4",
-            "gamma": 1.0,
-            "dirA": 1,
-            "sigA": 0.6,
-            "dirB": -1,
-            "sigB": 0.5
-          }
-        ],
-        "proxyShifts": [
-          {
-            "iso": "TWN",
-            "dSec": 8.0,
-            "dEco": 2.0
-          }
-        ],
-        "perspectives": {
-          "a": "美方視角：針對「Philippines and US expand joint maritime drone surveillance patrols in South China Sea」強調安全護欄、盟友協作與關鍵技術優勢。",
-          "b": "中方視角：針對「Philippines and US expand joint maritime drone surveillance patrols in South China Sea」強調自主替代、供應鏈韌性與對等反制。",
-          "n": "客觀拆解：綜合 2 家媒體（AP News, Focus Taiwan / CNA）交叉比對，判定為 L2／zero_sum（可信度 0.80）。"
-        },
-        "sources": [
-          "AP News",
-          "Focus Taiwan / CNA"
-        ]
-      }
-    }
-  ],
-  "l1Digest": [
-    {
-      "clusterId": "CL_A6B34BC8",
+      "clusterId": "CL_57A4CC07",
       "scorerMode": "heuristic",
       "sourceCount": 1,
       "stanceCoverage": [
-        "western"
+        "asia_pacific"
       ],
+      "directionStatus": "undetermined",
       "requiresManualReview": true,
-      "reviewWarning": "由零金鑰規則引擎自動產出草稿，建議合併前快速核對三視角敘述",
+      "reviewWarning": "無法從標題可靠判定行動方與影響方向，方向已設為 0（不影響分數），請人工判定後再採用",
       "articleUrls": [
-        "https://example.org/opinion-rhetoric"
+        "https://www.scmp.com/news/china/military/article/3380082/beyond-us-golden-dome-what-chinas-reported-orbital-test-means-space-arms-race"
       ],
       "event": {
-        "id": "NEWS_CL_A6B34BC8",
-        "date": "2026-03-21",
-        "title": "[自動擷取] Lawmakers trade sharp rhetoric ahead of upcoming bilateral trade talks",
-        "level": "L1",
-        "category": "diplomacy_proxy",
-        "regime": "zero_sum",
+        "id": "NEWS_CL_57A4CC07",
+        "date": "2027-01-02",
+        "title": "[自動擷取] Beyond US’ Golden Dome: what China’s reported orbital test means for the space arms race",
+        "level": "L2",
+        "category": "space_tech_mil",
+        "regime": "unilateral",
         "mag": 1.1,
         "cred": 0.55,
         "origin": "USA",
@@ -165,32 +34,138 @@
         ],
         "impacts": [
           {
+            "dim": "D1",
+            "gamma": 0.5,
+            "dirA": 0,
+            "sigA": 0.85,
+            "dirB": 0,
+            "sigB": 0.5
+          },
+          {
+            "dim": "D4",
+            "gamma": 0.5,
+            "dirA": 0,
+            "sigA": 0.8,
+            "dirB": 0,
+            "sigB": 0.45
+          }
+        ],
+        "proxyShifts": [],
+        "perspectives": {
+          "a": "美方視角：針對「Beyond US’ Golden Dome: what China’s reported orbital test means for the space arms race」強調安全護欄、盟友協作與關鍵技術優勢。",
+          "b": "中方視角：針對「Beyond US’ Golden Dome: what China’s reported orbital test means for the space arms race」強調自主替代、供應鏈韌性與對等反制。",
+          "n": "客觀拆解：綜合 1 家媒體（SCMP China）交叉比對，判定為 L2／方向待人工判定（可信度 0.55）。"
+        },
+        "sources": [
+          "SCMP China"
+        ]
+      }
+    },
+    {
+      "clusterId": "CL_B01A0028",
+      "scorerMode": "heuristic",
+      "sourceCount": 1,
+      "stanceCoverage": [
+        "asia_pacific"
+      ],
+      "directionStatus": "undetermined",
+      "requiresManualReview": true,
+      "reviewWarning": "無法從標題可靠判定行動方與影響方向，方向已設為 0（不影響分數），請人工判定後再採用",
+      "articleUrls": [
+        "https://www.scmp.com/news/china/diplomacy/article/3380031/how-us-porcupine-act-will-fast-track-taiwan-arms-sales-and-allied-transfers"
+      ],
+      "event": {
+        "id": "NEWS_CL_B01A0028",
+        "date": "2027-01-01",
+        "title": "[自動擷取] How the US Porcupine Act will fast-track Taiwan arms sales and allied transfers",
+        "level": "L2",
+        "category": "military_proxy",
+        "regime": "unilateral",
+        "mag": 1.1,
+        "cred": 0.55,
+        "origin": "TWN",
+        "arcs": [
+          "USA",
+          "CHN"
+        ],
+        "impacts": [
+          {
+            "dim": "D4",
+            "gamma": 1.0,
+            "dirA": 0,
+            "sigA": 0.6,
+            "dirB": 0,
+            "sigB": 0.5
+          }
+        ],
+        "proxyShifts": [],
+        "perspectives": {
+          "a": "美方視角：針對「How the US Porcupine Act will fast-track Taiwan arms sales and allied transfers」強調安全護欄、盟友協作與關鍵技術優勢。",
+          "b": "中方視角：針對「How the US Porcupine Act will fast-track Taiwan arms sales and allied transfers」強調自主替代、供應鏈韌性與對等反制。",
+          "n": "客觀拆解：綜合 1 家媒體（SCMP China）交叉比對，判定為 L2／方向待人工判定（可信度 0.55）。"
+        },
+        "sources": [
+          "SCMP China"
+        ]
+      }
+    },
+    {
+      "clusterId": "CL_28FAF9C9",
+      "scorerMode": "heuristic",
+      "sourceCount": 1,
+      "stanceCoverage": [
+        "asia_pacific"
+      ],
+      "directionStatus": "undetermined",
+      "requiresManualReview": true,
+      "reviewWarning": "無法從標題可靠判定行動方與影響方向，方向已設為 0（不影響分數），請人工判定後再採用",
+      "articleUrls": [
+        "https://focustaiwan.tw/politics/202701020012"
+      ],
+      "event": {
+        "id": "NEWS_CL_28FAF9C9",
+        "date": "2027-01-02",
+        "title": "[自動擷取] Middle East offices to step up assistance after U.S., Israel bomb Iran: MOFA",
+        "level": "L2",
+        "category": "diplomacy_proxy",
+        "regime": "unilateral",
+        "mag": 1.1,
+        "cred": 0.55,
+        "origin": "TWN",
+        "arcs": [
+          "USA",
+          "CHN"
+        ],
+        "impacts": [
+          {
             "dim": "D6",
             "gamma": 0.6,
-            "dirA": 1,
+            "dirA": 0,
             "sigA": 0.45,
-            "dirB": -1,
+            "dirB": 0,
             "sigB": 0.45
           },
           {
             "dim": "D2",
             "gamma": 0.4,
-            "dirA": -1,
+            "dirA": 0,
             "sigA": 0.25,
-            "dirB": -1,
+            "dirB": 0,
             "sigB": 0.35
           }
         ],
         "proxyShifts": [],
         "perspectives": {
-          "a": "美方視角：針對「Lawmakers trade sharp rhetoric ahead of upcoming bilateral trade talks」強調安全護欄、盟友協作與關鍵技術優勢。",
-          "b": "中方視角：針對「Lawmakers trade sharp rhetoric ahead of upcoming bilateral trade talks」強調自主替代、供應鏈韌性與對等反制。",
-          "n": "客觀拆解：綜合 1 家媒體（Single Opinion Outlet）交叉比對，判定為 L1／zero_sum（可信度 0.55）。"
+          "a": "美方視角：針對「Middle East offices to step up assistance after U.S., Israel bomb Iran: MOFA」強調安全護欄、盟友協作與關鍵技術優勢。",
+          "b": "中方視角：針對「Middle East offices to step up assistance after U.S., Israel bomb Iran: MOFA」強調自主替代、供應鏈韌性與對等反制。",
+          "n": "客觀拆解：綜合 1 家媒體（Focus Taiwan / CNA）交叉比對，判定為 L2／方向待人工判定（可信度 0.55）。"
         },
         "sources": [
-          "Single Opinion Outlet"
+          "Focus Taiwan / CNA"
         ]
       }
     }
-  ]
+  ],
+  "l1Digest": [],
+  "watchlist": []
 }
