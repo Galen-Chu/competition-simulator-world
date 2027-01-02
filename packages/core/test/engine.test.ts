@@ -24,6 +24,7 @@ import {
   evaluateScenarioBranches,
   injectEvent,
   runAutoMatch,
+  withoutPlayedEvents,
   runBacktestBenchmark,
   estimateTrend,
   historyFromData,
@@ -288,35 +289,34 @@ describe("Bipolar Geopolitics Core Engine (v1.0)", () => {
     assert.equal(act2.targetProxyIso, "JUP");
 
     session.stepTurn([act1, act2]);
-    const ongoing = session.evaluateOutcome({ maxTurns: 8, hegemonySpread: 25 });
+    const ongoing = session.evaluateOutcome({ maxTurns: 8 });
     assert.equal(ongoing.isOver, false);
     assert.equal(ongoing.endingId, "ongoing");
 
-    // Low hegemonySpread threshold triggers decisive Hegemony victory
-    const hegemony = session.evaluateOutcome({ maxTurns: 8, hegemonySpread: 2.0 });
+    // Low hegemonyGain threshold triggers decisive Hegemony victory
+    const hegemony = session.evaluateOutcome({ hegemonyGain: 0.2, hegemonyMinTurn: 1 });
     assert.equal(hegemony.isOver, true);
     assert.equal(hegemony.endingId, "hegemony");
     assert.equal(hegemony.winner, "A");
 
     // High collapseThreshold triggers Systemic Collapse ending on weaker D6/composite side
     const snap = session.getSnapshot();
-    const collapse = evaluateGameOutcome(session.getScenario(), snap, 2, {
+    const collapse = evaluateGameOutcome(session.getScenario(), snap, 2, 0, {
       collapseThreshold: snap.totalAbsB + 0.5,
-      hegemonySpread: 50,
     });
     assert.equal(collapse.isOver, true);
     assert.equal(collapse.endingId, "systemic_collapse");
     assert.equal(collapse.winner, "A");
 
     // Turn-limit settlement resolves cleanly
-    const turnEnd = evaluateGameOutcome(session.getScenario(), snap, 8, {
+    const turnEnd = evaluateGameOutcome(session.getScenario(), snap, 8, snap.totalAbsA - snap.totalAbsB + 1, {
       maxTurns: 8,
-      hegemonySpread: 50,
       collapseThreshold: 10,
       coalitionRatio: 1.0,
     });
     assert.equal(turnEnd.isOver, true);
     assert.equal(turnEnd.endingId, "turn_limit_lead");
+    assert.equal(turnEnd.winner, "B", "B gained through play although A is still ahead");
   });
 
   it("v2.0 Direction C: propagates 2nd-order supply-chain contagion without double-counting direct shifts", () => {
@@ -630,6 +630,74 @@ describe("Bipolar Geopolitics Core Engine (v1.0)", () => {
       assert.equal(res.eventCount, scenario.events.length);
       assert.match(data.source, /Caldara.*Iacoviello.*matteoiacoviello\.com/);
       assert.equal(data.license, "CC BY");
+    }
+  });
+
+  it("Hegemony: a wide opening gap does not end the game, and either side can win through play", () => {
+    for (const scenario of [usCn, coldWar, usJp, gameMod]) {
+      const idle = new SimulationSession(scenario, { seed: 1, daysPerTurn: 45 });
+      for (let t = 1; t < 8; t++) {
+        // A minimal action: it only moves the date, so old events fade.
+        idle.stepTurn([{ actor: "A", title: "x", dim: "D6", level: "L1", mag: 0.6, cred: 0.2 }]);
+        const outcome = idle.evaluateOutcome();
+        if (outcome.endingId === "hegemony") assert.fail(`${scenario.id} ended on turn ${t}`);
+      }
+
+      for (const side of ["A", "B"] as const) {
+        const session = new SimulationSession(scenario, { seed: 1, daysPerTurn: 45 });
+        let won = 0;
+        for (let t = 1; t <= 8 && !won; t++) {
+          const sc = session.getScenario();
+          session.stepTurn([
+            buildActionFromCard("proxy_courtship", side, sc, t),
+            buildActionFromCard("proxy_courtship", side, sc, t),
+            buildActionFromCard("cognitive_resilience", side, sc, t),
+          ]);
+          const outcome = session.evaluateOutcome({ maxTurns: 99 });
+          assert.ok(side === "A" ? outcome.metrics.gain > 0 : outcome.metrics.gain < 0);
+          if (outcome.endingId === "hegemony") {
+            assert.equal(outcome.winner, side);
+            won = t;
+          }
+        }
+        assert.ok(won >= 3, `${scenario.id} ${side}: ${won}`);
+      }
+    }
+  });
+
+  it("Hegemony: progress survives save, load and undo, including older saves", () => {
+    const session = new SimulationSession(coldWar, { seed: 1, daysPerTurn: 45 });
+    const play = () =>
+      session.stepTurn([buildActionFromCard("strategic_deterrence", "B", session.getScenario(), 1)]);
+    play();
+    const first = session.evaluateOutcome().metrics.gain;
+    play();
+    const second = session.evaluateOutcome().metrics.gain;
+    assert.ok(second < first && first < 0);
+
+    const saved = session.saveState();
+    assert.equal(SimulationSession.loadState(saved).evaluateOutcome().metrics.gain, second);
+    delete saved.openingEventCount;
+    assert.equal(SimulationSession.loadState(saved).evaluateOutcome().metrics.gain, second);
+
+    session.undo();
+    assert.equal(session.evaluateOutcome().metrics.gain, first);
+  });
+
+  it("Turn limit: the side that gained through play wins, and a new game starts clean", () => {
+    for (const scenario of [usCn, coldWar, usJp, gameMod]) {
+      for (const side of ["A", "B"] as const) {
+        const session = new SimulationSession(scenario, { seed: 1, daysPerTurn: 45 });
+        for (let t = 1; t <= 8; t++) {
+          session.stepTurn([buildActionFromCard("strategic_deterrence", side, session.getScenario(), t)]);
+        }
+        const config = { hegemonyGain: 99, coalitionRatio: 2, stalemateGain: 0.1 };
+        const outcome = session.evaluateOutcome(config);
+        assert.equal(outcome.endingId, "turn_limit_lead");
+        assert.equal(outcome.winner, side, scenario.id);
+        assert.equal(session.evaluateOutcome({ ...config, stalemateGain: 50 }).winner, "DRAW");
+        assert.deepEqual(withoutPlayedEvents(session.getScenario()), scenario);
+      }
     }
   });
 });

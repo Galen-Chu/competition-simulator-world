@@ -403,6 +403,8 @@ export interface SerializedSessionState {
   rngState: number;
   daysPerTurn: number;
   firedTriggerIds: string[];
+  /** Events present before the first turn; absent in older saves. */
+  openingEventCount?: number;
   scenario: ScenarioDefinition;
 }
 

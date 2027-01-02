@@ -21,6 +21,7 @@ export { runTensionBenchmark } from "./tension.js";
 export { compareScenarios } from "./comparison.js";
 export {
   SimulationSession,
+  withoutPlayedEvents,
   evaluateTriggerCondition,
   nextRandom,
 } from "./session.js";
