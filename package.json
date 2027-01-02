@@ -18,6 +18,7 @@
     "backtest": "node scripts/run_backtest.mjs",
     "history:apply": "node scripts/apply_history.mjs",
     "benchmark:uscn": "node scripts/run_benchmark.mjs",
+    "benchmark:tension": "node scripts/run_tension.mjs",
     "backtest:usjp": "node scripts/run_backtest.mjs scenarios/us_jp_1980_1995.json",
     "fetch:anchors:demo": "python3 scripts/fetch_open_data.py --offline-demo",
     "sim:bots": "node scripts/run_bot_match.mjs",
@@ -25,7 +26,7 @@
     "bridge:demo": "python3 examples/python_bridge_demo.py",
     "news:promote": "python3 scripts/promote_news.py",
     "news:demo": "python3 scripts/ingest_news.py --offline-demo --out /tmp/news_demo_clusters.json && python3 scripts/score_news_events.py --clusters /tmp/news_demo_clusters.json --out /tmp/news_demo_candidates.json --force-heuristic && node scripts/preview_news_impact.mjs",
-    "check": "npm run check:web-sync && npm test && npm run test:data && npm run validate:scenarios && npm run calibrate:demo && npm run backtest && npm run backtest:usjp && npm run benchmark:uscn && npm run fetch:anchors:demo && npm run sim:bots && npm run sim:branches && npm run bridge:demo && npm run news:demo"
+    "check": "npm run check:web-sync && npm test && npm run test:data && npm run validate:scenarios && npm run calibrate:demo && npm run backtest && npm run backtest:usjp && npm run benchmark:uscn && npm run benchmark:tension && npm run fetch:anchors:demo && npm run sim:bots && npm run sim:branches && npm run bridge:demo && npm run news:demo"
   },
   "keywords": [
     "geopolitics",

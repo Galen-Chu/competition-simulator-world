@@ -28,6 +28,7 @@
     - 這兩組錨點是編製的 0–100 分數，專案內只記錄來源名稱，沒有原始數值與換算過程，改善幅度無法回溯查證。部分錨點與真實數據方向相反：錨點認為蘇聯軍事在 1972、1979 年低於起始分，軍費數據則顯示蘇聯追上並超過美國。長期實力以真實數據為準，冷戰的靜態誤差因此由 1.94 升為 3.16。
   - **長期實力與新聞衝擊分開計分**：每個快照同時回傳長期實力（`totalStrengthA/B`，基準分加長期趨勢）、新聞衝擊（`totalShockA/B`，事件造成的短期局勢壓力）與兩者合計（`totalAbsA/B`）。只有長期實力以年度數據檢驗；新聞衝擊不代表國力預測。遊戲對戰使用合計分數。
   - **中美真實數據基準**：[`runRelativeBenchmark`](packages/core/src/benchmark.ts) 以 World Bank 與 Our World in Data 的年度數據，比對 2022 年以來中美差距的變化（D1–D4，取每年年底分數）。**長期實力 RMSE 0.43，優於「分數不變」對照的 0.75，10 個比較點中 8 個方向正確；** 但 D4（軍費）單獨看仍輸給對照。新聞衝擊單獨計為 1.72，合計為 1.39，兩者都比「分數不變」差。比較點很少，且換算比例（比值約變 10% 計 1 分）為假設值。
+  - **新聞衝擊基準**：[`runTensionBenchmark`](packages/core/src/tension.ts) 把「新聞壓力」（事件強度依半衰期衰減後的總和）與逐月的地緣政治風險指數（GPR，Caldara & Iacoviello 2022，CC BY）比較，並以錯開事件日期當對照。**目前高低水準對不上：相關係數為中美 -0.07、冷戰 -0.01。** 時間點方面，冷戰事件前後緊張度 +63%（一般月份 +9%），中美 +14%（一般月份 +6%），但中美只有 36 種錯開方式可比，其中 3% 也能一樣好，屬於邊緣結果，證據薄弱。GPR 衡量戰爭與軍事風險，看不出哪一方得利，因此不驗證新聞衝擊的方向，也不用於美日劇本。
   - **歷史數據**：冷戰與美日劇本以可選欄位 `history` 記錄當年真實數據換算的長期實力變化，是紀錄而非預測。冷戰為 D2 GDP（1947–1991）、D3 能源（1965–1991）、D4 軍費（1947–1988）；美日為 D1 專利、D2 GDP、D3 能源、D4 軍費（1980–1995）。範圍外維持不變，其他維度沒有合適數據，維持基準分。蘇聯軍費為估計值，1989 年起疑似更換估算方法，因此只用到 1988 年。不採用趨勢外推，因為測試中冷戰輸給「差距不變」，美日只略勝。
   - **長期趨勢**：劇本可選欄位 `trend` 依日期加上新聞未反映的緩慢變化，與新聞影響分開回傳（`trendGap`）。中美劇本的 D1–D4 以 2017–2022 年數據估計，不使用之後的數據；D5、D6 無合適數據，不加趨勢。2026–2030 推演會外推同一趨勢，超出已檢驗的 2023–2025 年範圍。更新基準資料後若趨勢改變，測試會提示同步修改劇本。
   - [`scripts/fetch_open_data.py`](scripts/fetch_open_data.py) ＋ [`.github/workflows/update-anchors.yml`](.github/workflows/update-anchors.yml)：每季自動抓取公開免金鑰 World Bank WDI 指標並發起審查 PR。
@@ -48,6 +49,7 @@ CompetitionSimulatorGeopoliticworld/
 │   │   ├── engine.ts           # 純邏輯評分引擎 + 二階供應鏈／區域網路傳導
 │   │   ├── calibration.ts      # 後設校正、線上閉環校正與 RMSE 回測
 │   │   ├── benchmark.ts        # 以真實年度數據檢驗中美差距變化，並與「分數不變」對照
+│   │   ├── tension.ts          # 比較新聞壓力與每月緊張度指數
 │   │   ├── comparison.ts       # 跨時代結構對照與餘弦相似度
 │   │   ├── session.ts          # 回合制遊戲模組狀態機 (SimulationSession, 觸發器, undo, save/load)
 │   │   ├── bots.ts             # 策略 AI (SwingProxyBot, WeakestDimensionBot, runAutoMatch)
@@ -55,7 +57,7 @@ CompetitionSimulatorGeopoliticworld/
 │   │   ├── multipolar.ts       # 第三勢力板塊自主度與 2026-2030 多分支情境樹引擎
 │   │   └── index.ts            # Barrel export
 │   └── test/
-│       ├── engine.test.ts      # Node 22 原生測試套件 (24 項完整測試)
+│       ├── engine.test.ts      # Node 22 原生測試套件 (26 項完整測試)
 │       └── safe_html.test.mjs  # 網頁外部文字跳脫與 HTML 產生方式檢查
 ├── schemas/
 │   └── scenario.schema.json    # JSON Schema (Draft 2020-12) 劇本驗證規範
@@ -69,6 +71,7 @@ CompetitionSimulatorGeopoliticworld/
 ├── data/
 │   ├── anchors/latest_us_cn_anchors.json # 公開硬數據錨點快照 (每季自動更新)
 │   ├── benchmarks/us_cn_2022_2026.json   # 中美基準原始數值與來源
+│   ├── benchmarks/tension_*.json         # 每月 GPR 緊張度指數（CC BY，含引用來源）
 │   ├── history/*.json                    # 冷戰與美日歷史數據原始數值與來源
 │   └── news/latest_candidates.json       # 每日自動擷取之中美 L2+ 候選事件收件匣
 ├── scripts/
@@ -92,6 +95,9 @@ CompetitionSimulatorGeopoliticworld/
 │   ├── test_fetch_history.py   # 歷史資料解析測試 (npm run test:data)
 │   ├── test_fetch_benchmark.py # 基準資料解析測試 (npm run test:data)
 │   ├── run_benchmark.mjs       # 中美真實數據基準報告 CLI
+│   ├── fetch_tension.py        # 抓取 GPR 指數（需 pip install xlrd）
+│   ├── test_fetch_tension.py   # GPR 資料解析測試 (npm run test:data)
+│   ├── run_tension.mjs         # 新聞壓力與真實緊張度比較 CLI
 │   ├── fetch_open_data.py      # 公開硬數據抓取與正規化 CLI
 │   ├── draft_event.py          # 新聞轉標準事件草稿與 LLM 提示詞生成器
 │   └── run_bot_match.mjs       # AI vs AI 回合制對戰沙盤 CLI
@@ -131,6 +137,9 @@ npm run backtest
 # 3b. 中美真實數據基準（更新資料後需重新執行 npm run build:web）
 npm run benchmark:uscn
 python3 scripts/fetch_benchmark.py
+
+# 新聞壓力與 GPR 緊張度比較
+npm run benchmark:tension
 
 # 3c. 更新冷戰與美日的歷史數據
 python3 scripts/fetch_history.py && npm run history:apply && npm run build:web

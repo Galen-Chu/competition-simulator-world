@@ -15,6 +15,7 @@ export {
   runMetaCalibration,
 } from "./calibration.ts";
 export { estimateTrend, historyFromData, runRelativeBenchmark } from "./benchmark.ts";
+export { runTensionBenchmark } from "./tension.ts";
 export type { CalibrationOptions } from "./calibration.ts";
 export { compareScenarios } from "./comparison.ts";
 export {

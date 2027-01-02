@@ -536,6 +536,15 @@
             <div id="backtest-card" class="p-3 rounded-lg bg-[var(--background)] border border-[var(--border)] space-y-2.5"></div>
           </div>
 
+          <!-- News pressure vs real-world tension -->
+          <div id="tension-section" class="hidden space-y-2 pt-2 border-t border-[var(--border)]">
+            <div class="flex items-center justify-between">
+              <span class="font-semibold text-[var(--foreground)]">新聞壓力與真實緊張度</span>
+              <span class="font-mono text-[var(--muted-foreground)]">GPR</span>
+            </div>
+            <div id="tension-card" class="p-3 rounded-lg bg-[var(--background)] border border-[var(--border)] space-y-2.5"></div>
+          </div>
+
           <!-- Dynamic Threshold Triggers Monitor (v1.4) -->
           <div class="space-y-2 pt-2 border-t border-[var(--border)]">
             <div class="flex items-center justify-between">
@@ -650,6 +659,7 @@ import {
   runBacktestBenchmark,
   runMetaCalibration,
   runRelativeBenchmark,
+  runTensionBenchmark,
   compareScenarios,
   injectEvent,
 } from "./core/index.js";
@@ -873,6 +883,7 @@ function renderAll() {
   renderProxyInspector(snap);
   renderCalibration(era);
   renderBacktestCard(era);
+  renderTensionCard(era);
   renderTriggersCard(era, snap);
   renderColdWarComparison();
   renderMultipolarPanel(era, snap);
@@ -1386,6 +1397,63 @@ function renderRelativeBenchmark(el, era, benchmark) {
       </tr>`)}</tbody>
     </table>
     <div class="text-[11px] text-[var(--muted-foreground)]">數字為 ${benchmark.baseYear} 年以來「${era.sideA.short}方減${era.sideB.short}方」差距的變化（正值＝${era.sideA.short}方擴大領先）。模型取每年年底的分數；趨勢以 ${benchmark.trendYears.join("–")} 年數據估計。紅色表示長期實力的方向相反。新聞衝擊代表短期局勢壓力，不用來預測這些年度數據。換算比例為假設值：兩方比值約變 10% 計 1 分。資料：World Bank、Our World in Data（${benchmark.retrievedAt} 擷取）；D5、D6 無合適數據，未納入。</div>
+  `);
+}
+
+const TENSION = {};
+
+async function loadTension(scenarioId) {
+  try {
+    const resp = await fetch(`./benchmarks/tension_${scenarioId}.json`);
+    if (!resp.ok) return;
+    TENSION[scenarioId] = await resp.json();
+    if (state.era === scenarioId) renderTensionCard(ERA_DATA[scenarioId]);
+  } catch {
+    // The section stays hidden when the data cannot be loaded.
+  }
+}
+
+function renderTensionCard(era) {
+  const data = TENSION[era.id];
+  document.getElementById("tension-section").classList.toggle("hidden", !data);
+  if (!data) return;
+  const res = runTensionBenchmark(era, data);
+  const W = 320, H = 96, padX = 6, padT = 8, padB = 18;
+  const line = (values) => {
+    const lo = Math.min(...values), span = Math.max(...values) - lo || 1;
+    return values.map((v, i) => `${i === 0 ? "M" : "L"}${(padX + (i / (values.length - 1)) * (W - 2 * padX)).toFixed(1)},${(padT + (1 - (v - lo) / span) * (H - padT - padB)).toFixed(1)}`).join(" ");
+  };
+  const pct = (v) => `${v >= 0 ? "+" : ""}${v.toFixed(0)}%`;
+  const share = (v) => (v < 0.01 ? "不到 1%" : `${(v * 100).toFixed(0)}%`);
+  const COLORS = { clear: "#10b981", weak: "#f59e0b", none: "#ef4444" };
+  const row = (title, evidence, detail, placebo) => markup`
+    <div>
+      <div class="font-medium" style="color:${COLORS[evidence]}">${title}</div>
+      <div class="text-[var(--muted-foreground)]">${detail}（事件日期錯開後，${share(placebo)} 也能一樣好）</div>
+    </div>`;
+  const timingTitle = {
+    clear: "時間點：事件發生時，緊張度明顯升高",
+    weak: "時間點：緊張度略升，但證據薄弱",
+    none: "時間點：看不出事件與緊張度有關",
+  }[res.timingEvidence];
+  const levelTitle = {
+    clear: "高低水準：模型壓力與緊張度同步",
+    weak: "高低水準：似乎同步，但證據薄弱",
+    none: "高低水準：模型壓力與緊張度對不上",
+  }[res.levelEvidence];
+  setMarkup(document.getElementById("tension-card"), markup`
+    <svg viewBox="0 0 ${W} ${H}" class="w-full h-auto block" role="img" aria-label="新聞壓力與 GPR 指數的逐月走勢">
+      <path d="${line(res.index)}" fill="none" stroke="#f59e0b" stroke-width="1.2" />
+      <path d="${line(res.pressure)}" fill="none" stroke="#3b82f6" stroke-width="1.8" />
+      <text x="${padX}" y="${H - 4}" font-size="9" fill="var(--muted-foreground)">${res.months[0]}</text>
+      <text x="${W - padX}" y="${H - 4}" text-anchor="end" font-size="9" fill="var(--muted-foreground)">${res.months.at(-1)}</text>
+    </svg>
+    <div class="flex flex-wrap gap-3 text-[11px]"><span style="color:#3b82f6">━ 模型新聞壓力</span><span style="color:#f59e0b">━ ${data.label}</span></div>
+    ${row(timingTitle, res.timingEvidence,
+      `${res.eventCount} 則事件前後 ${pct(res.eventRisePct)}，一般月份 ${pct(res.typicalRisePct)}`, res.timingPlaceboShare)}
+    ${row(levelTitle, res.levelEvidence,
+      `相關係數 ${res.levelCorrelation.toFixed(2)}`, res.levelPlaceboShare)}
+    <div class="text-[11px] text-[var(--muted-foreground)]">兩條線各自縮放，只比較走勢。GPR 以報紙報導量衡量戰爭與軍事風險，看不出哪一方得利，也不涵蓋純經濟摩擦；事件本身是事後挑選的，時間點的結果會偏好看。資料：Caldara & Iacoviello (2022)，matteoiacoviello.com/gpr.htm，${data.retrievedAt} 下載，CC BY。</div>
   `);
 }
 
@@ -3384,6 +3452,8 @@ async function boot() {
     }
     loadNewsInbox();
     loadBenchmark("us_cn_2022_2026");
+    loadTension("us_cn_2022_2026");
+    loadTension("cold_war_1947_1991");
   } catch (err) {
     console.error("Scenario manifest load failed:", err);
     setMarkup(document.getElementById("scenario-switcher"), markup`<span class="text-xs text-red-500 px-2 py-1">無法透過 fetch 載入劇本（若為本機開啟，請執行 python3 -m http.server 8080 --directory web，或直接點擊「匯入劇本 JSON」）</span>`);

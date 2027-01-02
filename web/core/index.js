@@ -16,6 +16,7 @@ export {
   runMetaCalibration,
 } from "./calibration.js";
 export { estimateTrend, historyFromData, runRelativeBenchmark } from "./benchmark.js";
+export { runTensionBenchmark } from "./tension.js";
                                                            
 export { compareScenarios } from "./comparison.js";
 export {

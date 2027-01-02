@@ -28,10 +28,11 @@ import {
   estimateTrend,
   historyFromData,
   runRelativeBenchmark,
+  runTensionBenchmark,
   runMetaCalibration,
   saturationFactor,
 } from "../src/index.ts";
-import type { GeopoliticalEvent, HistoryData, RelativeBenchmark, ScenarioDefinition } from "../src/index.ts";
+import type { GeopoliticalEvent, HistoryData, RelativeBenchmark, ScenarioDefinition, TensionBenchmark } from "../src/index.ts";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(__dirname, "../../..");
@@ -568,5 +569,64 @@ describe("Bipolar Geopolitics Core Engine (v1.0)", () => {
     const result = runRelativeBenchmark(usCn, data);
     assert.deepEqual([...new Set(result.points.map((p) => p.dim))], ["D1", "D2", "D3", "D4"]);
     assert.ok(result.points.every((p) => Number.isFinite(p.observedChange) && Number.isFinite(p.strengthChange)));
+  });
+
+  it("Tension benchmark: separates matching, unrelated and short-lived tension", () => {
+    const event = (id: string, date: string, level: GeopoliticalEvent["level"]): GeopoliticalEvent => ({
+      ...usCn.events[0],
+      id,
+      date,
+      level,
+    });
+    const sc: ScenarioDefinition = {
+      ...usCn,
+      events: [event("a", "2012-03-10", "L2"), event("b", "2014-08-10", "L2"), event("c", "2017-05-10", "L2")],
+    };
+    const make = (spikes: string[]): TensionBenchmark => {
+      const values: Record<string, number> = {};
+      for (let y = 2011; y <= 2018; y++) {
+        for (let m = 1; m <= 12; m++) {
+          const key = `${y}-${String(m).padStart(2, "0")}`;
+          values[key] = spikes.includes(key) ? 3 : 1;
+        }
+      }
+      return { scenarioId: usCn.id, label: "x", series: "x", unit: "x", source: "x", sourceUrl: "x", license: "x", retrievedAt: "x", values };
+    };
+
+    const match = runTensionBenchmark(sc, make(["2012-03", "2014-08", "2017-05"]));
+    assert.equal(match.months[0], "2012-03");
+    assert.equal(match.months.at(-1), "2017-07");
+    assert.equal(match.eventCount, 3);
+    assert.ok(Math.abs(match.eventRisePct - 200) < 1e-6);
+    assert.ok(match.levelCorrelation > 0.5);
+    assert.equal(match.timingEvidence, "clear");
+    assert.equal(match.levelEvidence, "clear");
+
+    const unrelated = runTensionBenchmark(sc, make(["2013-02", "2015-11", "2016-06"]));
+    assert.equal(unrelated.eventRisePct, 0);
+    assert.ok(unrelated.levelCorrelation < 0);
+    assert.ok(unrelated.timingPlaceboShare > 0.5);
+    assert.equal(unrelated.timingEvidence, "none");
+    assert.equal(unrelated.levelEvidence, "none");
+
+    // The same spikes with long-lived events: timing still fits, the level no longer does.
+    const slow = { ...sc, events: sc.events.map((e) => ({ ...e, level: "L4" as const })) };
+    const lasting = runTensionBenchmark(slow, make(["2012-03", "2014-08", "2017-05"]));
+    assert.equal(lasting.eventRisePct, match.eventRisePct);
+    assert.ok(lasting.levelCorrelation < match.levelCorrelation - 0.3);
+
+    assert.throws(() => runTensionBenchmark(coldWar, make([])), /not "cold_war/);
+  });
+
+  it("Tension benchmark: the committed GPR data covers both scenarios and is credited", () => {
+    for (const scenario of [usCn, coldWar]) {
+      const data = JSON.parse(
+        readFileSync(resolve(repoRoot, `data/benchmarks/tension_${scenario.id}.json`), "utf8")
+      ) as TensionBenchmark;
+      const res = runTensionBenchmark(scenario, data);
+      assert.equal(res.eventCount, scenario.events.length);
+      assert.match(data.source, /Caldara.*Iacoviello.*matteoiacoviello\.com/);
+      assert.equal(data.license, "CC BY");
+    }
   });
 });

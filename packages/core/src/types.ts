@@ -549,3 +549,38 @@ export interface RelativeBenchmarkResult {
   /** Whether long-term strength has a smaller error than the no-change forecast. */
   beatsNoChange: boolean;
 }
+
+/** `weak` covers borderline results, which can flip with small choices of method. */
+export type EvidenceStrength = "clear" | "weak" | "none";
+
+/** Monthly index of real-world tension that news pressure is compared with. */
+export interface TensionBenchmark {
+  scenarioId: string;
+  label: string;
+  series: string;
+  unit: string;
+  source: string;
+  sourceUrl: string;
+  license: string;
+  retrievedAt: string;
+  /** Index value by month (YYYY-MM). */
+  values: Record<string, number>;
+}
+
+export interface TensionBenchmarkResult {
+  scenarioId: string;
+  months: string[];
+  index: number[];
+  /** Decayed event strength at the end of each month. */
+  pressure: number[];
+  levelCorrelation: number;
+  /** Share of shifted event dates that correlate at least as well; small means real. */
+  levelPlaceboShare: number;
+  eventCount: number;
+  /** Mean rise of the index around events, and around any month, in percent. */
+  eventRisePct: number;
+  typicalRisePct: number;
+  timingPlaceboShare: number;
+  levelEvidence: EvidenceStrength;
+  timingEvidence: EvidenceStrength;
+}
