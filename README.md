@@ -20,7 +20,7 @@
 - **單一資料來源與統一核心（v1.1 P0）**：
   - `scripts/build_web.mjs` 使用 Node 22 原生型別剝離將 `packages/core/src/*.ts` 轉譯為瀏覽器 ESM（`web/core/*.js`，共 25 個匯出 API），並同步 `scenarios/*.json`、`manifest.json` 與 `web/news/latest_candidates.json`。
 - **每日即時新聞擷取與雙模式評分（v2.1）**：
-  - [`scripts/ingest_news.py`](scripts/ingest_news.py)：抓取免金鑰 GDELT 2.0 與跨立場 RSS，執行 36h 事件叢集去重、既有劇本重複過濾與跨來源可信度計算。同主題、同類措施的報導視為同一事件；同一篇通訊社稿的轉載只算一個來源；媒體立場依所在國判定，無法判定者標為 `unknown`，不增加可信度。
+  - [`scripts/ingest_news.py`](scripts/ingest_news.py)：抓取免金鑰 GDELT 2.0 與跨立場 RSS，執行 36h 事件叢集去重、既有劇本重複過濾與跨來源可信度計算。標題本身須與中美競爭有關；每日最多 3 則候選，依「方向明確、已簽署或生效、來源較多」的順序挑選。同主題、同類措施的報導視為同一事件；同一篇通訊社稿的轉載只算一個來源；媒體立場依所在國判定，無法判定者標為 `unknown`，不增加可信度。
   - **尚未生效的法案與措施**（審議中、待簽署、威脅或考慮中）列入候選檔的 `watchlist`，顯示在收件匣與 PR 預覽中但不計分；出現已簽署或生效的報導後才成為候選事件。判定依英文標題的關鍵詞，仍可能誤判，需人工覆核。
   - [`scripts/score_news_events.py`](scripts/score_news_events.py)：**雙模式自動切換** — 於 GitHub Repository Secrets 設定 `GEMINI_API_KEY` 即啟用 Gemini API 結構化 JSON 三視角評分；未設定金鑰時自動使用零依賴規則引擎降級（並自動過濾 `L1` 口水雜訊、強制 `gamma=1` 與 Fix 3 單一管道防呆）。
   - [`.github/workflows/ingest-news.yml`](.github/workflows/ingest-news.yml) ＋ [`scripts/preview_news_impact.mjs`](scripts/preview_news_impact.mjs)：每日 10:00（台灣時間）自動掃描，僅在出現 `L2+` 新事件時開立附「美中六維分數變化預覽表」的審查 PR，並同步至網頁端 **「即時情報收件匣」** 供一鍵試算注入。

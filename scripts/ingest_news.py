@@ -219,10 +219,30 @@ US_SIDE_RE = re.compile(r"\b(?:united states|washington|pentagon|white house)\b|
 US_ACRONYM_RE = re.compile(r"\bUS\b")  # case-sensitive so the pronoun "us" does not match
 
 
+MAINLAND_RE = re.compile(r"\b(?:china|chinese|beijing|pla|xi jinping)\b|中共|中國", re.IGNORECASE)
+US_LEADER_RE = re.compile(r"\b(?:trump|nasa|congress)\b", re.IGNORECASE)
+CURRENCY_RE = re.compile(r"(?:\bU\.?S\.?|\bTaiwan|\bNT)\s*(?:\$|dollars?\b)", re.IGNORECASE)
+
+
+def _mentions_us(text: str) -> bool:
+    return bool(US_SIDE_RE.search(text) or US_ACRONYM_RE.search(text) or US_LEADER_RE.search(text))
+
+
+def is_about_us_china(title: str, summary: str = "") -> bool:
+    """The headline itself must be about the rivalry, not merely the surrounding text."""
+    title = CURRENCY_RE.sub(" ", title)
+    if MAINLAND_RE.search(title):
+        return True
+    if not _mentions_us(title):
+        return False
+    return bool(CHINA_SIDE_RE.search(title) or (extract_entities(title) and MAINLAND_RE.search(summary)))
+
+
 def is_relevant_article(article: dict[str, Any]) -> bool:
-    text = f"{article.get('title', '')} {article.get('summary', '')}"
-    has_us = bool(US_SIDE_RE.search(text) or US_ACRONYM_RE.search(text))
-    return has_us and bool(CHINA_SIDE_RE.search(text)) and bool(extract_entities(text))
+    title, summary = article.get("title", ""), article.get("summary", "")
+    text = f"{title} {summary}"
+    both_sides = _mentions_us(text) and bool(CHINA_SIDE_RE.search(text))
+    return both_sides and bool(extract_entities(text)) and is_about_us_china(title, summary)
 
 
 def outlet_stance(domain: str, country: str = "") -> str:
@@ -256,15 +276,15 @@ def parse_gdelt_payload(body: str) -> dict[str, Any]:
     return payload
 
 
-def fetch_gdelt_body(req: urllib.request.Request, attempts: int = 3, wait_seconds: float = 10.0) -> str:
-    """Fetch with spaced retries: GDELT allows one request per 5 seconds per IP (HTTP 429)."""
-    for attempt in range(1, attempts + 1):
+def fetch_gdelt_body(req: urllib.request.Request, waits: tuple[float, ...] = (10.0, 30.0, 60.0)) -> str:
+    """Fetch with growing pauses: GDELT limits requests per IP (HTTP 429), and CI runners share theirs."""
+    for wait_seconds in (*waits, None):
         try:
             with urllib.request.urlopen(req, timeout=15) as resp:
                 return resp.read().decode("utf-8", errors="replace")
         except (urllib.error.URLError, ConnectionError, TimeoutError) as exc:
             permanent = isinstance(exc, urllib.error.HTTPError) and exc.code != 429 and exc.code < 500
-            if permanent or attempt == attempts:
+            if permanent or wait_seconds is None:
                 raise
             time.sleep(wait_seconds)
     raise AssertionError("unreachable")

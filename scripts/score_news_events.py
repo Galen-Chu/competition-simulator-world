@@ -36,7 +36,7 @@ from pathlib import Path
 from typing import Any
 
 from draft_event import LLM_EXTRACTION_PROMPT, normalize_gammas
-from news_direction import cluster_action, is_pending_measure
+from news_direction import cluster_action, is_enacted, is_pending_measure
 
 VALID_DIMS = {"D1", "D2", "D3", "D4", "D5", "D6"}
 VALID_LEVELS = {"L1", "L2", "L3", "L4"}
@@ -369,6 +369,11 @@ def watch_item(cluster: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def review_priority(item: dict[str, Any], titles: list[str]) -> tuple[bool, bool, int]:
+    """Sort key, best first when reversed: known direction, then signed measures, then more reports."""
+    return item["directionStatus"] == "determined", is_enacted(titles), item["sourceCount"]
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Score news clusters into schema-valid GeopoliticalEvent candidates")
     parser.add_argument("--clusters", type=Path, default=Path("data/news/raw_clusters.json"))
@@ -385,12 +390,13 @@ def main() -> int:
     api_key = "" if args.force_heuristic else os.environ.get("GEMINI_API_KEY", "").strip()
     model = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash").strip() or "gemini-2.5-flash"
 
-    candidates: list[dict[str, Any]] = []
+    ranked: list[tuple[tuple[bool, bool, int], dict[str, Any]]] = []
     l1_digest: list[dict[str, Any]] = []
     watchlist: list[dict[str, Any]] = []
 
     for cl in raw.get("clusters", []):
-        if is_pending_measure([a["title"] for a in cl.get("articles", [])]):
+        titles = [a["title"] for a in cl.get("articles", [])]
+        if is_pending_measure(titles):
             watchlist.append(watch_item(cl))
             continue
         scored: dict[str, Any]
@@ -405,8 +411,15 @@ def main() -> int:
 
         if scored["event"]["level"] == "L1":
             l1_digest.append(scored)
-        elif len(candidates) < args.max_candidates:
-            candidates.append(scored)
+        else:
+            ranked.append((review_priority(scored, titles), scored))
+
+    ranked.sort(key=lambda pair: pair[0], reverse=True)
+    candidates = [scored for _, scored in ranked[: args.max_candidates]]
+    if len(ranked) > len(candidates):
+        print(f"[SCORE] {len(ranked) - len(candidates)} lower-priority stories left out:", file=sys.stderr)
+        for _, scored in ranked[args.max_candidates :]:
+            print(f"  - {scored['event']['title']}", file=sys.stderr)
 
     output = {
         "generatedAt": datetime.now(timezone.utc).isoformat(),

@@ -124,14 +124,18 @@ def headline_action(title: str) -> Action | None:
     return _consensus(found)
 
 
+def is_enacted(titles: list[str]) -> bool:
+    """True when a headline says that a measure was signed or took effect."""
+    return any(_is_enacted(t.replace("’", "'")) for t in titles)
+
+
 def is_pending_measure(titles: list[str]) -> bool:
     """True when the story is a bill or plan that is not in force yet.
 
     One headline saying that it was signed, or reporting a move already made, is enough
     to treat the story as real.
     """
-    titles = [t.replace("’", "'") for t in titles]
-    if any(_is_enacted(t) or headline_action(t) for t in titles):
+    if is_enacted(titles) or any(headline_action(t) for t in titles):
         return False
     return any(PENDING_RE.search(t) and MEASURE_RE.search(t) for t in titles)
 
