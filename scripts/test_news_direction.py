@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import unittest
 
-from news_direction import cluster_action, headline_action
+from news_direction import cluster_action, headline_action, is_pending_measure
 from score_news_events import score_with_heuristic
 
 ISOS = {"USA", "CHN", "TWN", "PHL", "NLD", "JPN"}
@@ -58,6 +58,44 @@ class HeadlineAction(unittest.TestCase):
 
     def test_contradicting_headlines_are_undetermined(self) -> None:
         self.assertIsNone(cluster_action(["US deploys warships", "China deploys warships"]))
+
+
+class PendingMeasures(unittest.TestCase):
+    PENDING = (
+        "US chip curbs on China set to become law, risking renewed trade tensions",
+        "Donald Trump says he will not sign US export controls bill on chips that will ban China access to US chip",
+        "Inside the new US chip bill: What it targets, how China might retaliate, and what next",
+        "House passes bill banning Chinese drones",
+        "Trump has not yet signed chip bill",
+        "China vows response if US chip bill becomes law",
+        "China says US chip bill will backfire",
+        "New US tariffs on China to take effect Feb 1",
+        "China drafts rules to restrict rare earth exports",
+    )
+    REAL = (
+        "Trump signs car ban, Nasa space bill targeting China, as Beijing condemns move",
+        "Trump signs NASA act into law; expands space cooperation with Taiwan",
+        "China sanctions US firms over Taiwan arms bill",
+        "US tariffs on China take effect as Congress weighs chip bill",
+        "US bans Chinese drones, lawmakers want more",
+        "Chip export bill signed by Trump",
+        # Talk about the future that is not a measure.
+        "Trump will visit Beijing in April",
+    )
+
+    def test_only_measures_in_force_are_events(self) -> None:
+        for expected, titles in ((True, self.PENDING), (False, self.REAL)):
+            for title in titles:
+                with self.subTest(title=title):
+                    self.assertEqual(is_pending_measure([title]), expected)
+
+    def test_pending_measures_have_no_direction(self) -> None:
+        for title in self.PENDING:
+            with self.subTest(title=title):
+                self.assertIsNone(headline_action(title))
+
+    def test_a_signing_report_makes_the_story_real(self) -> None:
+        self.assertFalse(is_pending_measure([self.PENDING[0], "Trump signs chip bill"]))
 
 
 class HeuristicScoring(unittest.TestCase):

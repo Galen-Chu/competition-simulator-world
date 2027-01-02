@@ -45,9 +45,35 @@ BLOCKER_RE = re.compile(
     re.IGNORECASE,
 )
 CLAUSE_SPLIT_RE = re.compile(r"[,;:]\s+|\s+[–—-]\s+|\s+(?:as|after|amid|while|despite|but|before)\s+", re.IGNORECASE)
+# Without one of these, "may" or "plans to" is talk rather than a measure.
+MEASURE_RE = re.compile(rf"\b(?:{RESTRICT}|bills?|legislation|laws?|curbs?|rules?)\b", re.IGNORECASE)
 AMPLIFIER_RE = re.compile(r"^(?:expand|launch)", re.IGNORECASE)
 
+# A measure that is announced or moving through the legislature, but not in force.
+NOT_YET = r"set to|poised to|about to|to become law|to take effect|awaits?|awaiting"
+NOT_YET_RE = re.compile(rf"\b(?:{NOT_YET})\b", re.IGNORECASE)
+PENDING_RE = re.compile(
+    rf"\b(?:{NOT_YET}|bills?|legislation|draft(?:s|ed)?|proposals?|proposes?|proposed|veto|threatens?|plans? to|"
+    r"(?:will|would|may|might|could)(?: not)?|considers?|considering|mulls?|weighs?)\b",
+    re.IGNORECASE,
+)
+ENACTED_RE = re.compile(
+    r"\b(?:signs|signed|enacts|enacted|bec(?:omes|ame) law|(?:takes?|took|goes|went|comes?|came) (?:in(?:to)? )?(?:effect|force))\b",
+    re.IGNORECASE,
+)
+# Before one of the above, these mean it has not happened: "if the bill becomes law".
+HYPOTHETICAL_RE = re.compile(
+    r"\b(?:if|unless|until|once|when|whether|not|never|yet|to|will|would|may|might|could|should)\b|n't\b", re.IGNORECASE
+)
+
 Action = tuple[str, str]
+
+
+def _is_enacted(title: str) -> bool:
+    return any(
+        (m := ENACTED_RE.search(clause)) and not HYPOTHETICAL_RE.search(clause[: m.start()])
+        for clause in CLAUSE_SPLIT_RE.split(title)
+    )
 
 
 def _clause_action(clause: str) -> Action | None:
@@ -58,6 +84,8 @@ def _clause_action(clause: str) -> Action | None:
     a, b = SIDE_A_RE.search(before), SIDE_B_RE.search(before)
     kind = act.lastgroup or ""
     if BLOCKER_RE.search(before):
+        return None
+    if not _is_enacted(clause) and (PENDING_RE.search(before) or NOT_YET_RE.search(clause)):
         return None
     if kind == "ease":
         # Easing helps both sides, so it only needs both of them to be involved.
@@ -94,6 +122,18 @@ def headline_action(title: str) -> Action | None:
         return None
     found = {act for clause in CLAUSE_SPLIT_RE.split(text) if (act := _clause_action(clause))}
     return _consensus(found)
+
+
+def is_pending_measure(titles: list[str]) -> bool:
+    """True when the story is a bill or plan that is not in force yet.
+
+    One headline saying that it was signed, or reporting a move already made, is enough
+    to treat the story as real.
+    """
+    titles = [t.replace("’", "'") for t in titles]
+    if any(_is_enacted(t) or headline_action(t) for t in titles):
+        return False
+    return any(PENDING_RE.search(t) and MEASURE_RE.search(t) for t in titles)
 
 
 def _consensus(found: set[Action]) -> Action | None:

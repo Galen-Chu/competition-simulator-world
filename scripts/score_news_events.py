@@ -15,6 +15,7 @@ Scoring Modes:
 
 Guardrails applied to BOTH modes:
   - Filters out low-signal L1 rhetoric into `l1Digest` (never pollutes main timeline)
+  - Keeps bills and plans that are not in force in `watchlist`, unscored, until they take effect
   - Normalizes `impacts[].gamma` to sum strictly to 1.0000
   - Strips duplicate direct D5 impacts whenever `proxyShifts` are present (Fix 3)
   - Validates all origin/arcs/proxyShift ISOs against the target scenario
@@ -35,7 +36,7 @@ from pathlib import Path
 from typing import Any
 
 from draft_event import LLM_EXTRACTION_PROMPT, normalize_gammas
-from news_direction import cluster_action
+from news_direction import cluster_action, is_pending_measure
 
 VALID_DIMS = {"D1", "D2", "D3", "D4", "D5", "D6"}
 VALID_LEVELS = {"L1", "L2", "L3", "L4"}
@@ -357,6 +358,17 @@ def score_with_gemini(
     return sanitize_event(parsed, cluster, valid_isos, scorer_mode=f"gemini:{model}")
 
 
+def watch_item(cluster: dict[str, Any]) -> dict[str, Any]:
+    """A measure that is not in force: shown to reviewers, never scored."""
+    return {
+        "clusterId": cluster["clusterId"],
+        "date": cluster["date"],
+        "title": cluster["leadTitle"],
+        "sources": cluster["sources"],
+        "articleUrls": [a["url"] for a in cluster.get("articles", []) if a.get("url")],
+    }
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Score news clusters into schema-valid GeopoliticalEvent candidates")
     parser.add_argument("--clusters", type=Path, default=Path("data/news/raw_clusters.json"))
@@ -375,8 +387,12 @@ def main() -> int:
 
     candidates: list[dict[str, Any]] = []
     l1_digest: list[dict[str, Any]] = []
+    watchlist: list[dict[str, Any]] = []
 
     for cl in raw.get("clusters", []):
+        if is_pending_measure([a["title"] for a in cl.get("articles", [])]):
+            watchlist.append(watch_item(cl))
+            continue
         scored: dict[str, Any]
         if api_key:
             try:
@@ -401,13 +417,14 @@ def main() -> int:
         "l1DigestCount": len(l1_digest),
         "candidates": candidates,
         "l1Digest": l1_digest,
+        "watchlist": watchlist,
     }
 
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(output, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(
         f"[SCORE] engine={output['scorerEngine']} candidates(L2+)={output['candidateCount']} "
-        f"l1Digest={output['l1DigestCount']} -> {args.out}"
+        f"l1Digest={output['l1DigestCount']} watchlist={len(watchlist)} -> {args.out}"
     )
     return 0
 
