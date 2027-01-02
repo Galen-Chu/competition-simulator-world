@@ -80,9 +80,9 @@ describe("Bipolar Geopolitics Core Engine (v1.0)", () => {
       ["D1", "D2", "D3", "D4", "D5", "D6"]
     );
     assert.equal(LEVEL_CONFIG.L1.halfLifeDays, 7);
-    assert.equal(LEVEL_CONFIG.L2.halfLifeDays, 45);
-    assert.equal(LEVEL_CONFIG.L3.halfLifeDays, 270);
-    assert.equal(LEVEL_CONFIG.L4.halfLifeDays, 1800);
+    assert.equal(LEVEL_CONFIG.L2.halfLifeDays, 30);
+    assert.equal(LEVEL_CONFIG.L3.halfLifeDays, 90);
+    assert.equal(LEVEL_CONFIG.L4.halfLifeDays, 180);
   });
 
   it("Fix 1: applies soft-cap damping only above 88 / below 12 with 0.45 floor", () => {
@@ -344,10 +344,13 @@ describe("Bipolar Geopolitics Core Engine (v1.0)", () => {
     assert.equal(tree.branchCount, 3);
     assert.ok(tree.spreadRange.max > tree.spreadRange.min);
 
-    // Crisis branch reflects genuine lose-lose shock on both relative momentum indices
+    // The crisis pushes both sides below their starting index at its peak, and its
+    // shock on both is still negative at the end, though fading.
     const crisis = tree.branches.find((b) => b.branchId === "strait_chokepoint_crisis");
     assert.ok(crisis);
-    assert.ok(crisis.finalSnapshot.relIdxA < 100 && crisis.finalSnapshot.relIdxB < 100);
+    const peak = crisis.timeline.find((t) => t.event.id === "B3_02");
+    assert.ok(peak && peak.relIdxA < 100 && peak.relIdxB < 100);
+    assert.ok(crisis.finalSnapshot.totalShockA < 0 && crisis.finalSnapshot.totalShockB < 0);
 
     // Materialized branch integrates seamlessly with Direction B SimulationSession
     const branchScenario = buildBranchScenario(usCn, "ai_quantum_leap");

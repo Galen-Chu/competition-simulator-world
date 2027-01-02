@@ -154,7 +154,7 @@ def sanitize_event(
 
     undetermined = all(imp["dirA"] == 0 and imp["dirB"] == 0 for imp in cleaned_impacts)
     if level == "L4":
-        warning = "L4 歷史轉折層級（半衰期 1800 天）須經人工覆核"
+        warning = "L4 歷史轉折層級（半衰期 180 天）須經人工覆核"
     elif undetermined:
         warning = "無法從標題可靠判定行動方與影響方向，方向已設為 0（不影響分數），請人工判定後再採用"
     elif scorer_mode == "heuristic":

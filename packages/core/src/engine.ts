@@ -22,11 +22,17 @@ export const DIMENSIONS: readonly DimensionDefinition[] = [
 
 export const DIMENSION_IDS: readonly DimensionId[] = ["D1", "D2", "D3", "D4", "D5", "D6"] as const;
 
+/**
+ * Half-lives follow how fast real tension fades. L4 was picked on Cold War data up to 1968
+ * (120 to 270 days fit about equally well); L3 rests on US-China data alone and L2 was
+ * shortened to match, so both are weaker. See `npm run benchmark:tension`.
+ * Lasting effects belong in long-term strength, not here.
+ */
 export const LEVEL_CONFIG: Record<EventLevel, { S: number; halfLifeDays: number; label: string }> = {
   L1: { S: 0.3, halfLifeDays: 7, label: "L1 敘事表態" },
-  L2: { S: 1.2, halfLifeDays: 45, label: "L2 戰術摩擦" },
-  L3: { S: 3.0, halfLifeDays: 270, label: "L3 制度里程碑" },
-  L4: { S: 7.0, halfLifeDays: 1800, label: "L4 歷史轉折" },
+  L2: { S: 1.2, halfLifeDays: 30, label: "L2 戰術摩擦" },
+  L3: { S: 3.0, halfLifeDays: 90, label: "L3 制度里程碑" },
+  L4: { S: 7.0, halfLifeDays: 180, label: "L4 歷史轉折" },
 };
 
 /**
